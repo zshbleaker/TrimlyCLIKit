@@ -68,7 +68,9 @@ struct VerifiedConnection: Sendable {
                 throw error
             }
         }
-        return VerifiedConnection(connection: FramedConnection(descriptor: descriptor), peer: peer, check: check)
+        return VerifiedConnection(
+            connection: FramedConnection(descriptor: descriptor, whenFull: .pause), peer: peer, check: check
+        )
     }
 
     /// Throws when the peer is no longer the verified one. False when it has hung up,

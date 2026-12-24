@@ -9,6 +9,7 @@
 
 import Darwin
 import Foundation
+import Synchronization
 import Testing
 @testable import TrimlyCLIKit
 
@@ -281,6 +282,50 @@ struct FramedConnectionTests {
 
     /// The limit counts headers: otherwise small frames, whose bytes are mostly
     /// header, queue several times over it.
+    /// The reading end is slow, not the writing one at fault: the writer waits.
+    @Test func aConnectionThatPausesTakesAnyNumberOfFramesInOrder() async throws {
+        let (left, right) = try rawPair()
+        let sender = FramedConnection(descriptor: left)
+        let receiver = FramedConnection(descriptor: right, whenFull: .pause)
+        defer { sender.close(); receiver.close() }
+
+        let frames = (0..<6).map { Data(repeating: UInt8($0), count: Limits.maximumPayload) }
+        let sent = Atomic<Int>(0)
+        let sending = Task {
+            for frame in frames {
+                try await sender.send(frame, timeout: patience)
+                sent.add(1, ordering: .relaxed)
+            }
+            sender.close()
+        }
+        // More than fits, and nobody has received anything yet.
+        #expect(try await eventually { sent.load(ordering: .relaxed) >= 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(sent.load(ordering: .relaxed) < frames.count)
+        #expect(receiver.bufferedBytes <= Limits.maximumBufferedBytes)
+
+        for frame in frames {
+            #expect(try await receiver.receive(timeout: patience) == frame)
+        }
+        // The end of the stream comes after everything that was sent.
+        await #expect(throws: TransportError.disconnected) { try await receiver.receive(timeout: patience) }
+        try await sending.value
+    }
+
+    /// One frame that is larger than what is left must still be read to its end.
+    @Test func aPausedConnectionNeverWaitsForAFrameItStoppedReading() async throws {
+        let (left, right) = try rawPair()
+        let sender = FramedConnection(descriptor: left)
+        let receiver = FramedConnection(descriptor: right, whenFull: .pause)
+        defer { sender.close(); receiver.close() }
+        let frames = [Data(count: 1), Data(count: Limits.maximumPayload), Data(count: Limits.maximumPayload - 7), Data(count: 3)]
+        let sending = Task { for frame in frames { try await sender.send(frame, timeout: patience) } }
+        for frame in frames {
+            #expect(try await receiver.receive(timeout: patience).count == frame.count)
+        }
+        try await sending.value
+    }
+
     @Test func aFloodOfSmallFramesHitsTheSameLimit() async throws {
         let (raw, other) = try rawPair()
         defer { Darwin.close(raw) }

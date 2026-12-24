@@ -9,11 +9,10 @@
 //  writes through continuations, each with an absolute deadline. Neither the
 //  main actor nor the cooperative pool ever sits in `read` or `write`.
 //
-//  Buffering is bounded. One read runs for the connection's whole life,
-//  feeding a `FrameDecoder`; whole frames wait in a FIFO until someone
-//  receives them. Unread bytes past two maximum frames mean a peer that does
-//  not follow the protocol (request, then reply), and the connection fails
-//  rather than grow.
+//  Buffering is bounded. Reads follow one another for the connection's whole
+//  life, feeding a `FrameDecoder`; whole frames wait in a FIFO until someone
+//  receives them. When nobody does, the connection fails or stops reading
+//  rather than grow, see `Overflow`.
 //
 //  A failure is terminal and ordered: frames that arrived before it are still
 //  handed out, then every receive gets the failure.
@@ -29,6 +28,7 @@ final class FramedConnection: Sendable {
     /// or deinit, never by the caller.
     let descriptor: Int32
 
+    private let overflow: Overflow
     private let queue: DispatchQueue
     private let channel: DispatchIO
     private let state = Mutex(State())
@@ -39,6 +39,10 @@ final class FramedConnection: Sendable {
         var frames: [Data] = []
         /// What `frames` took on the wire, headers included.
         var bufferedBytes = 0
+        /// Bytes of the read under way that have arrived.
+        var readBytes = 0
+        /// No read is under way, because the buffer was full when the last one ended.
+        var isPaused = false
         /// Set once; every receive after the queued frames gets it.
         var failure: TransportError?
         var channelClosed = false
@@ -55,6 +59,13 @@ final class FramedConnection: Sendable {
             return nextTicket
         }
 
+        /// Whether a connection that pauses has enough. Never while a frame is only begun:
+        /// nobody could take anything to make room for the rest of it.
+        var isFull: Bool {
+            !frames.isEmpty
+                && bufferedBytes + decoder.bufferedByteCount > Limits.headerLength + Limits.maximumPayload
+        }
+
         mutating func queue(_ frame: Data) {
             frames.append(frame)
             bufferedBytes += Limits.headerLength + frame.count
@@ -69,8 +80,20 @@ final class FramedConnection: Sendable {
 
     private typealias Resumption = @Sendable () -> Void
 
-    init(descriptor: Int32) {
+    /// What to do when more arrives than anybody receives.
+    enum Overflow: Sendable {
+        /// Fail. For the app: a tool has no reason to send that much, and the app must
+        /// notice at any time that it has hung up.
+        case fail
+        /// Stop reading until there is room again, so that the other end has to wait.
+        /// For the tool: the app may report more than a slow terminal can show. The end
+        /// of the stream is only noticed after what came before it.
+        case pause
+    }
+
+    init(descriptor: Int32, whenFull overflow: Overflow = .fail) {
         self.descriptor = descriptor
+        self.overflow = overflow
         // DispatchIO also makes stream descriptors nonblocking; say so anyway.
         try? UnixSocket.setNonBlocking(descriptor)
         let queue = DispatchQueue(label: "TrimlyCLIKit.connection")
@@ -80,7 +103,7 @@ final class FramedConnection: Sendable {
         }
         channel.setLimit(lowWater: 1)
         channel.setLimit(highWater: Limits.readChunk)
-        startReading()
+        readMore()
     }
 
     deinit {
@@ -162,10 +185,16 @@ final class FramedConnection: Sendable {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, any Error>) in
                 var armed: (any DispatchSourceTimer)?
+                var hasRoomAgain = false
                 let immediate: Result<Data, any Error>? = state.withLock { state in
                     if Task.isCancelled { return .failure(CancellationError()) }
                     if state.receivers.isEmpty, !state.frames.isEmpty {
-                        return .success(state.takeFrame())
+                        let frame = state.takeFrame()
+                        if state.isPaused, !state.isFull {
+                            state.isPaused = false
+                            hasRoomAgain = true
+                        }
+                        return .success(frame)
                     }
                     if state.receivers.isEmpty, let failure = state.failure {
                         return .failure(failure)
@@ -183,6 +212,7 @@ final class FramedConnection: Sendable {
                     state.receivers.append((ticket, continuation, timer))
                     return nil
                 }
+                if hasRoomAgain { readMore() }
                 if let immediate {
                     continuation.resume(with: immediate)
                     return
@@ -205,6 +235,9 @@ final class FramedConnection: Sendable {
         taken?.timer?.cancel()
         taken?.continuation.resume(throwing: error)
     }
+
+    /// What is waiting to be received, headers and an unfinished frame included.
+    var bufferedBytes: Int { state.withLock { $0.bufferedBytes + $0.decoder.bufferedByteCount } }
 
     /// Receive timeouts armed and not yet cancelled: one per waiting receive,
     /// and none once it ended (a cancel completes asynchronously on the queue).
@@ -236,20 +269,36 @@ final class FramedConnection: Sendable {
 
     // MARK: Reading
 
-    private func startReading() {
-        channel.read(offset: 0, length: Int.max, queue: queue) { [weak self] done, data, code in
+    /// Starts the next read. There is never more than one.
+    private func readMore() {
+        state.withLock { $0.readBytes = 0 }
+        channel.read(offset: 0, length: Limits.readChunk, queue: queue) { [weak self] done, data, code in
             guard let self else { return }
             if let data, !data.isEmpty {
                 self.ingest(data)
             }
-            if done {
-                // 0: EOF. ECANCELED: we closed the channel.
-                let failure: TransportError = code == 0 || code == ECANCELED
-                    ? .disconnected
-                    : Self.transportError(code, operation: "read")
-                self.fail(failure, closing: code != 0)
+            guard done else { return }
+            if code == 0, self.state.withLock({ $0.readBytes }) == Limits.readChunk {
+                self.readEnded()
+                return
             }
+            // 0: the stream ended before the read had all it asked for. ECANCELED: we
+            // closed the channel.
+            let failure: TransportError = code == 0 || code == ECANCELED
+                ? .disconnected
+                : Self.transportError(code, operation: "read")
+            self.fail(failure, closing: code != 0)
         }
+    }
+
+    /// A read got all it asked for: there may be more.
+    private func readEnded() {
+        let goesOn = state.withLock { state in
+            guard state.failure == nil else { return false }
+            state.isPaused = overflow == .pause && state.isFull
+            return !state.isPaused
+        }
+        if goesOn { readMore() }
     }
 
     private func ingest(_ data: DispatchData) {
@@ -258,6 +307,7 @@ final class FramedConnection: Sendable {
 
         var protocolFailure = false
         let resumptions = state.withLock { state -> [Resumption] in
+            state.readBytes += chunk.count
             guard state.failure == nil else { return [] }
             state.decoder.append(chunk)
             do {

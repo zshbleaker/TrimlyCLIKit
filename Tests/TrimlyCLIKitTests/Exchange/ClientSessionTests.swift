@@ -179,6 +179,45 @@ struct ClientSessionTests {
         #expect(try await app.notesUntilClosed() == [], "the session is over")
     }
 
+    /// A terminal that stands still holds up `onProgress`, and with it the reading.
+    @Test func progressThatPilesUpDoesNotCostTheRequest() async throws {
+        let path = try temporarySocketPath()
+        defer { unlink(path) }
+        let (accepted, sink) = AsyncStream.makeStream(of: Int32.self)
+        let listener = SocketListener(descriptor: try UnixSocket.bindListener(path: path)) { sink.yield($0) }
+        defer { listener.cancel() }
+        listener.start()
+
+        async let opening = ClientSession.open(
+            codec: TestCodec(), hello: .hello, appPath: Note.testApp, protocolMajor: Note.testMajor,
+            welcomeTimeout: patience
+        ) {
+            try await VerifiedConnection.connect(toSocketAt: path, check: .anyone)
+        }
+        var descriptors = accepted.makeAsyncIterator()
+        let app = FramedConnection(descriptor: try #require(await descriptors.next()))
+        defer { app.close() }
+        #expect(try await app.note() == .hello)
+        try await app.send(.welcome)
+        guard case .ready(let session) = try await opening else {
+            Issue.record("not ready")
+            return
+        }
+
+        let request = Note.ask()
+        let big = String(repeating: "x", count: 900_000)
+        let received = Recorder<Int>()
+        async let reply = session.perform(request, replyTimeout: patience) { text in
+            if received.count == 0 { Thread.sleep(forTimeInterval: 0.3) }
+            received.append(text.utf8.count)
+        }
+        _ = try await app.note()
+        for _ in 0..<5 { try await app.send(.news(request, big)) }
+        try await app.send(.answer(request))
+        #expect(try await reply == .answer(request))
+        #expect(received.values == Array(repeating: big.utf8.count, count: 5))
+    }
+
     @Test func aSecondRequestIsRefusedAndLeavesTheFirstAlone() async throws {
         let (session, app) = try await openSession()
         let request = Note.ask()
