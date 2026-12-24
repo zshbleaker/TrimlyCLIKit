@@ -248,6 +248,8 @@ struct FramedConnectionTests {
         try await client.send(big)
         // The receiver may hang up before the last write is through.
         try? await client.send(big)
+        // Wait until it did. Receiving earlier would make room for the third frame.
+        await #expect(throws: TransportError.disconnected) { try await client.receive(timeout: patience) }
 
         for _ in 0..<2 {
             #expect(try await server.receive(timeout: patience) == big)

@@ -12,6 +12,7 @@ struct PeerVerifierTests {
     /// The peer is this process: the same user, but no Apple signature.
     @Test func aPeerSignedAdHocIsRefusedAlthoughItIsTheSameUser() throws {
         let pair = try SocketPair()
+        defer { withExtendedLifetime(pair) {} }
         let error = #expect(throws: TransportError.self) {
             try PeerVerifier.verify(descriptor: pair.ours, team: team, identifier: "com.example.notes", bundlePath: nil)
         }
@@ -21,6 +22,7 @@ struct PeerVerifierTests {
     /// Signed by Apple and with exactly the identifier asked for, but not by our team.
     @Test func aPeerOfAnotherTeamIsRefused() throws {
         let pair = try SocketPair()
+        defer { withExtendedLifetime(pair) {} }
         let cat = try pair.startCat()
         defer { cat.terminate() }
         try pair.exchangeByte()
@@ -56,6 +58,7 @@ struct PeerVerifierTests {
     /// start tries again after the one and gives up after the other.
     @Test func aPeerThatHungUpIsNotARejectedOne() throws {
         let pair = try SocketPair()
+        defer { withExtendedLifetime(pair) {} }
         pair.closeTheirs()
         #expect(throws: TransportError.disconnected) {
             try PeerVerifier.verify(descriptor: pair.ours, team: team, identifier: "com.example.notes", bundlePath: nil)
@@ -66,6 +69,7 @@ struct PeerVerifierTests {
     /// writes after the check, its bytes are not the verified peer's.
     @Test func aPeerIsNoLongerConfirmedWhenAnotherProcessUsesItsSocket() throws {
         let pair = try SocketPair()
+        defer { withExtendedLifetime(pair) {} }
         let peer = VerifiedPeer(auditToken: try PeerVerifier.auditToken(ofPeerOn: pair.ours), path: nil)
         try PeerVerifier.confirm(peer, descriptor: pair.ours)
 
@@ -79,6 +83,7 @@ struct PeerVerifierTests {
 
     @Test func aPeerThatHungUpIsNotConfirmed() throws {
         let pair = try SocketPair()
+        defer { withExtendedLifetime(pair) {} }
         let peer = VerifiedPeer(auditToken: try PeerVerifier.auditToken(ofPeerOn: pair.ours), path: nil)
         pair.closeTheirs()
         #expect(throws: TransportError.disconnected) { try PeerVerifier.confirm(peer, descriptor: pair.ours) }
@@ -91,7 +96,9 @@ struct PeerVerifierTests {
     }
 }
 
-/// Two connected sockets, ours and one that a child process can take over.
+/// Two connected sockets, ours and one that a child process can take over. They are
+/// closed with the object, which may go after its last use and not only at the end of
+/// the test: keep it alive while a call has the number of a descriptor.
 final class SocketPair {
     let ours: Int32
     private var theirs: Int32?

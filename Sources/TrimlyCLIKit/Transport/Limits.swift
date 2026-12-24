@@ -27,7 +27,9 @@ enum Limits {
 
     // MARK: Socket and lock
 
-    static let listenBacklog: Int32 = 16
+    /// The system's own maximum. A connection that finds the queue full is told
+    /// the same as when nobody listens, so a busy app would look like none.
+    static let listenBacklog: Int32 = 128
     /// How long the listener stays suspended after `accept` fails in a way
     /// that does not clear by itself.
     static let acceptBackOff: Duration = .milliseconds(100)
@@ -47,4 +49,27 @@ enum Limits {
     static let ownerPollInterval: Duration = .seconds(2)
     /// After a failure to serve, which tends to repeat itself.
     static let ownerRetryInterval: Duration = .seconds(10)
+
+    // MARK: Exchange, tool side
+
+    /// The app answers a hello without its main actor when it can, so this is
+    /// short: a longer silence means that it is not ready.
+    static let welcomeTimeout: Duration = .seconds(2)
+    /// For each message after the request, unless the caller names another.
+    static let replyTimeout: Duration = .seconds(60)
+    /// How long to look for a refusal the app wrote before it hung up on us.
+    static let refusalGrace: Duration = .milliseconds(500)
+
+    // MARK: Exchange, app side
+
+    /// Connections served at a time; one more is refused.
+    static let maximumConnections = 16
+    static let helloTimeout: Duration = .seconds(5)
+    static let requestTimeout: Duration = .seconds(30)
+    /// How long the watch for a cancel or a disconnect lasts. Far past any
+    /// request: a request's own limits end it sooner.
+    static let peerWatchLimit: Duration = .seconds(7 * 24 * 3600)
+    /// How long the reply waits for a progress write the tool has not taken,
+    /// once the handler is done. Never applied while the handler runs.
+    static let stalledWriteLimit: Duration = .seconds(30)
 }
