@@ -322,6 +322,20 @@ def not_serving(run_, lane):
     expect(not lane.endpoint()['ticket'], 'a ticket was left behind')
 
 
+def ends_while_waited_for(run_, lane):
+    """a copy that ends while it is waited for is started again"""
+    lane.reset()
+    lane.configure('silent', 'no-serve')
+    lane.open_app()
+    first = lane.pid()
+    tool = lane.spawn('list', startup=15)
+    tool.wait_for_line('stderr', 'Waiting for Notes…')
+    lane.configure('silent')
+    os.kill(first, signal.SIGKILL)
+    expect(tool.result() == 0 and tool.lines['stdout'] == SEED, tool.text('stderr'))
+    expect(lane.count('mode=background') == 1 and lane.pid() != first, f'{lane.events()}')
+
+
 def never_answers(run_, lane):
     """an app that is started and never answers gives up in time, and leaves nothing behind"""
     lane.reset()
@@ -603,8 +617,8 @@ def updated(run_, lane):
 
 LANES = {
     'a': [accepted, moved, writing, intruders, another_copy, impostors],
-    'b': [not_launching, cold_start, four_at_once, not_serving, never_answers, cannot_start, cancelled_start,
-          stale_socket, tickets, second_copy, idle_exit, reopened],
+    'b': [not_launching, cold_start, four_at_once, not_serving, ends_while_waited_for, never_answers, cannot_start,
+          cancelled_start, stale_socket, tickets, second_copy, idle_exit, reopened],
     'c': [progress, interrupted, interrupted_twice, killed_tool, stopped_tool, too_large, switched_off, busy_app,
           many_calls, updated],
 }
@@ -623,12 +637,12 @@ def run_lane(run_, lane, checks, failures):
         started = time.monotonic()
         try:
             note = check(run_, lane)
-            say(f'ok    {name:<18} {check.__doc__}' + (f' ({note})' if note else '')
+            say(f'ok    {name:<21} {check.__doc__}' + (f' ({note})' if note else '')
                 + f'  [{time.monotonic() - started:.1f} s]')
         except Exception as error:
             failures.append(name)
             detail = str(error) if isinstance(error, (Failure, subprocess.TimeoutExpired)) else traceback.format_exc()
-            say(f'FAIL  {name:<18} {check.__doc__}\n      {detail}')
+            say(f'FAIL  {name:<21} {check.__doc__}\n      {detail}')
             try:
                 say('      the app recorded: ' + ' | '.join(lane.events()[-8:]))
             except Exception as also:
@@ -669,9 +683,9 @@ def main():
         for what, found in (('an alert or prompt appeared', screen.alerts), ('a test process showed a window', shown)):
             if found:
                 failures.append(what)
-                say(f'FAIL  screen             {what}: {sorted(found)}')
+                say(f'FAIL  screen                {what}: {sorted(found)}')
         if not screen.alerts and not shown:
-            say(f'ok    screen             no alert, and no window but the invisible one of the reopen check'
+            say(f'ok    screen                no alert, and no window but the invisible one of the reopen check'
                 f'  [{screen.looks} looks]')
     except (Failure, subprocess.TimeoutExpired) as error:
         say(f'FAIL  {error}')
@@ -681,7 +695,7 @@ def main():
             lane.stop_processes()
         if screen:
             screen.stop()
-    say(f'{"FAIL" if failures else "ok  "}  process tests      '
+    say(f'{"FAIL" if failures else "ok  "}  process tests         '
         + (f'{len(failures)} failed: {", ".join(failures)}' if failures else 'all passed')
         + f' in {time.monotonic() - started:.0f} s')
     return 1 if failures else 0

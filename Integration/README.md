@@ -44,7 +44,7 @@ side by side and never meet the Notes you run yourself.
 |---|---|
 | Accepted | Sandboxed app and tool, through a symbolic link and by name from the `PATH`, outside /Applications, in a path with spaces and non-ASCII characters, after the bundle was moved. |
 | Turned away, nothing run or started | A tool under another identifier, ad hoc code, a peer signed by someone else, a process that writes and then `exec`s the right tool, a child that writes on a verified connection, the tool of another copy of the app, a server under another identifier, an unrelated server on the socket. |
-| Starting | Cold start without window or Dock icon, four tools at once, `--no-launch`, a running app that does not serve, an app that never answers, one the system cannot start, Ctrl-C during the start, stale socket, launch tickets that count and that do not. |
+| Starting | Cold start without window or Dock icon, four tools at once, `--no-launch`, a running app that does not serve, one that ends while it is waited for, an app that never answers, one the system cannot start, Ctrl-C during the start, stale socket, launch tickets that count and that do not. |
 | Serving | A second copy takes over, idle exit, opening the background app, service switched off, main thread busy, an update under the running app. |
 | Long commands | Progress, Ctrl-C once and twice, tool killed, tool stopped and continued, an answer over the limit, descriptors and memory after 300 calls. |
 

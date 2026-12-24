@@ -74,7 +74,7 @@ struct LaunchCoordinatorTests {
         await #expect(throws: LaunchError.notRunning) {
             try await session(policy, actions: actions) { _ in throw TransportError.endpointMissing }
         }
-        actions.setRunning([LaunchFixture.app])
+        actions.setListed([LaunchFixture.app])
         await #expect(throws: LaunchError.notServing) {
             try await session(policy, actions: actions) { _ in throw TransportError.endpointMissing }
         }
@@ -139,7 +139,7 @@ struct LaunchCoordinatorTests {
         let actions = FakeLaunchActions(running: [LaunchFixture.app]) { _ in modes.append(fixture.prepareHost().mode) }
         let stages = Log<LaunchStage>()
         let result = try await session(actions: actions, stages: stages) { count in
-            if count == 4 { actions.setRunning([]) }
+            if count == 4 { actions.endAll() }
             if count < 8 { throw TransportError.endpointMissing }
             return .ready("session")
         }
@@ -149,6 +149,33 @@ struct LaunchCoordinatorTests {
         // Still one report: the tool is waiting either way.
         #expect(stages.all == [.waitingForRunningApp])
         expectNothingLeft()
+    }
+
+    /// The system can lose sight of an app while that is starting. Opening it again would
+    /// bring it to the front.
+    @Test func aRunningCopyThatIsNoLongerListedIsStillWaitedFor() async throws {
+        let actions = FakeLaunchActions(running: [LaunchFixture.app])
+        let result = try await session(actions: actions) { count in
+            if count == 4 { actions.setListed([]) }
+            if count < 8 { throw TransportError.endpointMissing }
+            return .ready("session")
+        }
+        #expect(result == "session")
+        #expect(actions.opened.isEmpty)
+        expectNothingLeft()
+    }
+
+    /// It was killed a moment ago.
+    @Test func aCopyThatIsListedButHasEndedIsNotWaitedFor() async throws {
+        let actions = FakeLaunchActions(running: [LaunchFixture.app])
+        actions.endAll()
+        let stages = Log<LaunchStage>()
+        _ = try await session(actions: actions, stages: stages) { count in
+            if count < 4 { throw TransportError.endpointMissing }
+            return .ready("session")
+        }
+        #expect(actions.opened.count == 1)
+        #expect(stages.all == [.launching])
     }
 
     @Test func anAnswerDuringTheStartEndsTheWaiting() async {
@@ -280,7 +307,7 @@ struct LaunchCoordinatorTests {
     @Test func anAppThatRunsAfterARefusalIsNotOpenedAgain() async throws {
         let actions = FakeLaunchActions { _ in throw FakeLaunchActions.Refusal() }
         _ = try await session(actions: actions) { count in
-            if count == 3 { actions.setRunning([LaunchFixture.app]) }
+            if count == 3 { actions.setListed([LaunchFixture.app]) }
             if count < 20 { throw TransportError.endpointMissing }
             return .ready("session")
         }

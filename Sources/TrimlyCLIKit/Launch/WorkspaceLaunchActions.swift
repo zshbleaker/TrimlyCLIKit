@@ -14,10 +14,19 @@ public struct WorkspaceLaunchActions: LaunchActions {
     /// It has no settings. Nothing is looked up or opened yet.
     public init() {}
 
-    public func runningAppPaths(bundleIdentifier: String) -> [String] {
+    public func runningApps(bundleIdentifier: String) -> [RunningApp] {
         NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
             .filter { !$0.isTerminated }
-            .compactMap { $0.bundleURL?.path(percentEncoded: false) }
+            .compactMap { app in
+                guard let path = app.bundleURL?.path(percentEncoded: false) else { return nil }
+                return RunningApp(path: path, processIdentifier: app.processIdentifier)
+            }
+    }
+
+    public func hasEnded(_ app: RunningApp) -> Bool {
+        // Asks the kernel and sends nothing. A sandboxed tool may be told that it is not
+        // permitted, which also means that the process is there.
+        kill(app.processIdentifier, 0) != 0 && errno == ESRCH
     }
 
     public func openApp(at url: URL, completion: @escaping @Sendable ((any Error)?) -> Void) {

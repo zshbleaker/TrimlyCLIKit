@@ -84,6 +84,7 @@ load.
 - ``LaunchStage``
 - ``LaunchActions``
 - ``WorkspaceLaunchActions``
+- ``RunningApp``
 - ``LaunchError``
 
 ### The default protocol

@@ -61,7 +61,7 @@ struct LaunchCoordinator<Time: Clock>: Sendable where Time.Duration == Duration 
     func session<Session>(_ attempt: () async throws -> SessionAttempt<Session>) async throws -> Session {
         if let session = try await immediateSession(attempt) { return session }
         guard policy.allowsLaunching else {
-            throw isThisCopyRunning() ? LaunchError.notServing : LaunchError.notRunning
+            throw runningCopy() == nil ? LaunchError.notRunning : LaunchError.notServing
         }
 
         let deadline = clock.now.advanced(by: policy.startupTimeout)
@@ -72,10 +72,10 @@ struct LaunchCoordinator<Time: Clock>: Sendable where Time.Duration == Duration 
         // A cancelled command must not start an app.
         try Task.checkCancellation()
 
-        let isRunning = isThisCopyRunning()
-        if isRunning {
+        let copy = runningCopy()
+        if let copy {
             onStage(.waitingForRunningApp)
-            if let session = try await poll(attempt, until: deadline, opening: nil) { return session }
+            if let session = try await poll(attempt, until: deadline, waitingFor: copy) { return session }
         }
         let ticket = LaunchTicket(appPath: endpoint.appPath, protocolMajor: endpoint.configuration.protocolMajor)
         do {
@@ -85,9 +85,9 @@ struct LaunchCoordinator<Time: Clock>: Sendable where Time.Duration == Duration 
         }
         defer { LaunchTicket.remove(at: endpoint.launchTicketURL, ifNonceIs: ticket.nonce) }
         // At most one report: a tool that waited is still waiting.
-        if !isRunning { onStage(.launching) }
-        // Only a poll that opened nothing returns without a session.
-        guard let session = try await poll(attempt, until: deadline, opening: openApp()) else {
+        if copy == nil { onStage(.launching) }
+        // Only a poll that waits for a running copy returns without a session.
+        guard let session = try await poll(attempt, until: deadline, waitingFor: nil) else {
             throw LaunchError.notServing
         }
         return session
@@ -118,26 +118,27 @@ struct LaunchCoordinator<Time: Clock>: Sendable where Time.Duration == Duration 
         }
     }
 
-    /// Whether this very copy of the app runs. Another one, such as a debug build beside
-    /// the installed app, is no reason not to start this one.
-    private func isThisCopyRunning() -> Bool {
-        actions.runningAppPaths(bundleIdentifier: endpoint.configuration.appIdentifier)
-            .contains { CodeIdentity.canonicalPath($0) == endpoint.appPath }
+    /// This very copy of the app, if it runs. Another one, such as a debug build beside the
+    /// installed app, is no reason not to start this one.
+    private func runningCopy() -> RunningApp? {
+        actions.runningApps(bundleIdentifier: endpoint.configuration.appIdentifier)
+            .first { CodeIdentity.canonicalPath($0.path) == endpoint.appPath && !actions.hasEnded($0) }
     }
 
     private func openApp() -> OpenRequest {
         OpenRequest(actions: actions, app: endpoint.appURL)
     }
 
-    /// - Parameter first: the request to open the app, or nil when it was running.
-    /// - Returns: nil when the app that was running has ended without answering,
-    ///   which only happens when `first` is nil.
+    /// Opens the app, unless there is a copy to wait for.
+    ///
+    /// - Returns: nil when `copy` has ended without answering. That is asked about its
+    ///   process: the system's list can lack an app that is just starting.
     private func poll<Session>(
         _ attempt: () async throws -> SessionAttempt<Session>,
         until deadline: Time.Instant,
-        opening first: OpenRequest?
+        waitingFor copy: RunningApp?
     ) async throws -> Session? {
-        var request = first
+        var request = copy == nil ? openApp() : nil
         var retryAt: Time.Instant?
         var hasRetried = false
         var answered = false
@@ -156,14 +157,14 @@ struct LaunchCoordinator<Time: Clock>: Sendable where Time.Duration == Duration 
             try Task.checkCancellation()
 
             let now = clock.now
-            if first == nil, now < deadline, !isThisCopyRunning() { return nil }
+            if let copy, now < deadline, actions.hasEnded(copy) { return nil }
             if let failure, !answered {
                 if let due = retryAt {
                     if now >= due, now < deadline {
                         retryAt = nil
                         hasRetried = true
                         // By now somebody else may have opened it.
-                        request = isThisCopyRunning() ? nil : openApp()
+                        request = runningCopy() == nil ? openApp() : nil
                     }
                 } else {
                     let due = now.advanced(by: Limits.openRetryDelay)

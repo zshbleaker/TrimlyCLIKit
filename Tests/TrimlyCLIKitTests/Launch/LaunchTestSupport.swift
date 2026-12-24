@@ -107,7 +107,9 @@ final class FakeLaunchActions: LaunchActions {
     }
 
     private struct State {
-        var running: [String]
+        var running: [RunningApp]
+        /// Everything that ran and no longer does.
+        var ended: Set<Int32> = []
         var opened: [URL] = []
         var asked: Set<String> = []
     }
@@ -116,18 +118,32 @@ final class FakeLaunchActions: LaunchActions {
     private let onOpen: @Sendable (Int) async throws -> Void
 
     init(running: [String] = [], onOpen: @escaping @Sendable (Int) async throws -> Void = { _ in }) {
-        state = Mutex(State(running: running))
+        state = Mutex(State(running: Self.apps(running)))
         self.onOpen = onOpen
     }
 
     var opened: [URL] { state.withLock { $0.opened } }
     var askedIdentifiers: Set<String> { state.withLock { $0.asked } }
 
-    func setRunning(_ paths: [String]) {
-        state.withLock { $0.running = paths }
+    /// What the system lists from now on. An app that is left out has not ended by that.
+    func setListed(_ paths: [String]) {
+        state.withLock { $0.running = Self.apps(paths) }
     }
 
-    func runningAppPaths(bundleIdentifier: String) -> [String] {
+    /// Ends every app that is listed. The list stays as it is.
+    func endAll() {
+        state.withLock { $0.ended = Set($0.running.map(\.processIdentifier)) }
+    }
+
+    private static func apps(_ paths: [String]) -> [RunningApp] {
+        paths.enumerated().map { RunningApp(path: $0.element, processIdentifier: Int32(1000 + $0.offset)) }
+    }
+
+    func hasEnded(_ app: RunningApp) -> Bool {
+        state.withLock { $0.ended.contains(app.processIdentifier) }
+    }
+
+    func runningApps(bundleIdentifier: String) -> [RunningApp] {
         state.withLock { state in
             state.asked.insert(bundleIdentifier)
             return state.running

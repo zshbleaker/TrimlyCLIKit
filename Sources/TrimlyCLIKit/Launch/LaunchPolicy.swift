@@ -41,11 +41,31 @@ public enum LaunchStage: Equatable, Sendable {
     case waitingForRunningApp
 }
 
+/// A running app, as the system lists it.
+public struct RunningApp: Equatable, Sendable {
+    /// Where the app is.
+    public let path: String
+    /// The process, as long as it lives.
+    public let processIdentifier: Int32
+
+    /// Names the app at `path` that runs as this process.
+    public init(path: String, processIdentifier: Int32) {
+        self.path = path
+        self.processIdentifier = processIdentifier
+    }
+}
+
 /// How a tool finds running copies of its app and has the app opened.
 /// ``WorkspaceLaunchActions`` is the one to use, except in tests.
 public protocol LaunchActions: Sendable {
-    /// The paths of the running apps with this bundle identifier, wherever they are.
-    func runningAppPaths(bundleIdentifier: String) -> [String]
+    /// The running apps with this bundle identifier, wherever they are. The system's list may
+    /// be a moment late: it can miss an app that is just starting, and still have one that has
+    /// ended.
+    func runningApps(bundleIdentifier: String) -> [RunningApp]
+
+    /// Whether the process of `app` is gone. This has to be certain: an app that still runs and
+    /// is opened again comes to the front and may show a window.
+    func hasEnded(_ app: RunningApp) -> Bool
 
     /// Asks the system to open the app at `url` in the background. If that very copy
     /// runs, no second one may be started.
