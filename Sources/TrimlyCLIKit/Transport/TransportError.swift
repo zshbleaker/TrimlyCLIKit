@@ -9,6 +9,12 @@
 import Darwin
 
 /// A frame the wire format does not allow.
+///
+/// A later minor version may add cases, so a `switch` over them needs an
+/// `@unknown default`.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
 public enum FrameError: Error, Equatable, Sendable {
     /// A frame announced zero bytes, or more than the limit.
     case invalidLength(Int)
@@ -16,6 +22,13 @@ public enum FrameError: Error, Equatable, Sendable {
     case truncated
 }
 
+/// What a connection between an app and its tool can fail with.
+///
+/// A later minor version may add cases, so a `switch` over them needs an
+/// `@unknown default`.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
 public enum TransportError: Error, Equatable, Sendable {
     /// connect(): ENOENT or ECONNREFUSED. Nobody serves the socket. The only
     /// failure that may lead to starting the app.
