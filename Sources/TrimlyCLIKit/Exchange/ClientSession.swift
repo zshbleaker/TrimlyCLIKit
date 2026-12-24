@@ -48,6 +48,7 @@ public final class ClientSession<Codec: ExchangeCodec>: Sendable {
     /// asks the app to stop and still waits for its answer.
     ///
     /// - Parameters:
+    ///   - request: what the app is asked to do.
     ///   - replyTimeout: how long the app may be silent: the limit applies to
     ///     each message, not to the whole request. Nil stands for 60 seconds.
     ///   - onProgress: gets each progress message, in order. Return quickly: a

@@ -53,6 +53,8 @@ public struct CLIClient: Sendable {
     /// Cancelling the task gives up, as ``CLICall/value()`` does.
     ///
     /// - Parameters:
+    ///   - command: the command, which the app has registered a handler for.
+    ///   - input: what it needs.
     ///   - replyTimeout: as for ``start(_:input:replyTimeout:onProgress:)``.
     public func send<Command: CLICommand>(
         _ command: Command.Type,
@@ -69,6 +71,8 @@ public struct CLIClient: Sendable {
     /// there is a call; the command has not run then.
     ///
     /// - Parameters:
+    ///   - command: the command, which the app has registered a handler for.
+    ///   - input: what it needs.
     ///   - replyTimeout: how long the app may be silent, not how long the command may take:
     ///     each progress report starts it again. Nil stands for 60 seconds. Allow more for a
     ///     command that works for long without a report.

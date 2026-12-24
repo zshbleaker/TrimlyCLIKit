@@ -23,6 +23,7 @@ public final class Service<Codec: ExchangeCodec>: Sendable {
     /// - Parameters:
     ///   - host: what ``PreparedHost/prepare(_:)`` returned. One host serves once. If it
     ///     has an ``PreparedHost/unavailabilityReason``, the service never starts.
+    ///   - codec: the messages of the protocol.
     ///   - onEvent: for a log. Called on any thread; return quickly.
     ///   - makeHandlers: builds the answers. It is only called when this process owns the
     ///     endpoint, so it may take up what another copy must not touch while it serves.

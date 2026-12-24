@@ -95,8 +95,11 @@ public protocol ExchangeCodec: Sendable {
     /// The payload of the answer to a hello.
     func encode(welcome: Welcome) throws -> Data
     /// The payload of one progress message. One that throws or is over 1 MiB is skipped.
-    /// - Parameter sequence: counts from 1. A number is missing when a snapshot
-    ///   could not be sent.
+    /// - Parameters:
+    ///   - progress: the snapshot to send.
+    ///   - requestID: the id of the request it belongs to.
+    ///   - sequence: counts from 1. A number is missing when a snapshot could not
+    ///     be sent.
     func encode(progress: Progress, for requestID: UUID, sequence: Int) throws -> Data
     /// The payload of the last message. One over 1 MiB is replaced, see
     /// ``oversizedReply(for:bytes:limit:)``.

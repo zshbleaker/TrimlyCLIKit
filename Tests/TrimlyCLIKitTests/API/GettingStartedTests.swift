@@ -65,25 +65,25 @@ final class NoteExporter {
     var pause: () async -> Void = {}
 }
 
-private func makeServer(_ prepared: PreparedHost, notes: NoteLibrary, exporter: NoteExporter) throws -> CLIServer {
-    let server = CLIServer(prepared)
-    try register(on: server, notes: notes, exporter: exporter)
-    try server.start()
-    return server
-}
-
 private func register(on server: CLIServer, notes: NoteLibrary, exporter: NoteExporter) throws {
-    // An actor.
-    try server.handle(ListNotes.self) { input, context in
-        try await notes.list(limit: input.limit)
-    }
     // A service on the main actor.
     try server.handle(ExportNotes.self) { @MainActor input, context in
         await exporter.export(to: input.folder, context: context)
     }
+    // An actor.
+    try server.handle(ListNotes.self) { input, context in
+        try await notes.list(limit: input.limit)
+    }
+    try server.start()
 }
 
 // MARK: - In the tool
+
+private func listFromTheTool() async throws -> [ListNotes.Note] {
+    let client = CLIClient(config)
+    let notes = try await client.send(ListNotes.self, input: .init(limit: 20))
+    return notes
+}
 
 private func list(_ client: CLIClient) async throws -> [String] {
     let notes = try await client.send(ListNotes.self, input: .init(limit: 2))
@@ -107,6 +107,30 @@ private final class Interrupts: Sendable {
     var isWatched: Bool { actions.count > 0 }
     func onFirstInterrupt(_ action: @escaping @Sendable () -> Void) { actions.append(action) }
     func interrupt() { actions.values.first?() }
+}
+
+// MARK: - With a protocol of your own
+
+private func makeService<Codec: ExchangeCodec>(
+    _ configuration: EndpointConfiguration, codec: Codec,
+    welcome: Codec.Welcome, answer: @escaping @Sendable (Codec.Request) async -> Codec.Reply
+) -> Service<Codec> {
+    // First thing in `main`.
+    let host = PreparedHost.prepare(configuration)
+    // When the app can answer.
+    let service = Service(host: host, codec: codec) {
+        ExchangeHandlers<Codec>(welcome: { _ in welcome }, handle: { request, context in await answer(request) })
+    }
+    service.start()
+    return service
+}
+
+private func call<Codec: ExchangeCodec>(
+    _ configuration: EndpointConfiguration, codec: Codec, hello: Codec.Hello, request: Codec.Request
+) async throws -> Codec.Reply {
+    let connector = try Connector(configuration, codec: codec)
+    let session = try await connector.connect(hello)
+    return try await session.perform(request)
 }
 
 // MARK: - It works
@@ -171,14 +195,28 @@ struct GettingStartedTests {
         #expect(!output.isComplete)
     }
 
+    @Test func aProtocolOfItsOwnNeedsTheSameSignature() async {
+        let configuration = EndpointConfiguration(
+            appIdentifier: "com.example.Notes", cliIdentifier: "com.example.Notes.CLI",
+            groupSuffix: "Notes", directoryName: "CLI", protocolMajor: Note.testMajor
+        )
+        let service = makeService(configuration, codec: TestCodec(), welcome: .welcome) { .answer($0) }
+        defer { service.stop() }
+        await #expect(throws: EndpointError.toolNotInsideApp) {
+            try await call(configuration, codec: TestCodec(), hello: .hello, request: .ask())
+        }
+    }
+
     /// A test run is neither the app nor inside of it. Nothing on the disk is touched.
     @Test func withoutASignatureBothSidesSayWhatIsMissing() async throws {
         let prepared = CLILaunch.prepare(config)
+        let server = CLIServer(prepared)
         #expect(prepared.mode == .interactive)
         #expect(prepared.unavailabilityReason != nil)
         await #expect(throws: EndpointError.self) {
-            try makeServer(prepared, notes: NoteLibrary(), exporter: await NoteExporter())
+            try register(on: server, notes: NoteLibrary(), exporter: await NoteExporter())
         }
+        await #expect(throws: CLIError.self) { try await listFromTheTool() }
 
         let client = CLIClient(config, launching: LaunchPolicy(allowsLaunching: false))
         let error = await #expect(throws: CLIError.self) { try await client.appInfo() }

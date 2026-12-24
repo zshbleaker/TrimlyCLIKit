@@ -47,7 +47,9 @@ public struct Connector<Codec: ExchangeCodec>: Sendable {
     /// Opens a session with the app, which is started first when nobody answers and the
     /// policy allows it. Each session carries one request.
     ///
-    /// - Parameter onStage: called at most once, when the tool has to wait for the app.
+    /// - Parameters:
+    ///   - hello: the first message, sent once the app has been checked.
+    ///   - onStage: called at most once, when the tool has to wait for the app.
     /// - Throws: a ``LaunchError`` when the app is not there or not ready, a
     ///   ``TransportError`` when the connection failed or the peer was not the app, an
     ///   ``ExchangeError`` when the app answered out of order, and what the codec
