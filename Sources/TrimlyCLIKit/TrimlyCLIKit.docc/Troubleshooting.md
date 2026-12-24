@@ -57,8 +57,8 @@ Both must list the same `<Team ID>.<suffix>`.
 |---|---|
 | `missing-team` | Unsigned or ad hoc. |
 | `unexpected-app` | The app around the tool has another bundle identifier than the configuration says. |
-| `app-rejected`, `tool-rejected` | The other side's signing identifier or team is not the expected one, or another program used its end of the socket. |
-| `different-app-copy` | A copy of the app somewhere else serves the endpoint. |
+| `app-rejected`, `tool-rejected` | The other side's signing identifier or team is not the expected one, or another program used its end of the socket. For `app-rejected` also: an update replaced the files of the app while it ran. Quit it. |
+| `different-app-copy` | A copy of the app somewhere else serves the endpoint, or an update moved the running app aside. |
 
 ```sh
 codesign -dv "$APP" 2>&1 | grep -E 'Identifier|TeamIdentifier|flags'
@@ -93,8 +93,9 @@ reads another app's container.
 
 ## Version
 
-`app-version-mismatch` usually means that the app was updated while the old one
-kept running. Quit it. If it stays, compare the two:
+`app-version-mismatch` means that the app and the tool inside it carry different
+numbers. An update under a running app shows up earlier, as `different-app-copy` or
+`app-rejected`. Compare the two:
 
 ```sh
 defaults read "$APP/Contents/Info" CFBundleShortVersionString

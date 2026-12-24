@@ -9,7 +9,6 @@ them from anywhere.
 | `check-package.py` | The package offers one library product, `TrimlyCLIKit`, and only as a dynamic library. |
 | `check-bundle.py` | One built app, yours included: app and tool link the framework directly, find the one copy in `Contents/Frameworks`, contain none of its code, and all three are signed by one team. Reads only. |
 | `packaging-test.py` | Builds `Examples/Notes` (Debug, into `build/packaging`), checks it, moves it, and asks the running app and tool which file they loaded. Then breaks copies one way at a time; `check-bundle.py` has to notice each. |
-
 | `process-test.py` | Builds `Examples/Notes` with test hooks (into `build/process-test`) and tests real, signed processes. See below. |
 
 `swift test` and `check-package.py` need no signing. `packaging-test.py` and

@@ -136,8 +136,8 @@ has every setting.
 | `tool-not-in-app` | The tool does not run from `Contents/Helpers` | where the tool is; a copy in the `PATH` does not work, a link does |
 | `missing-team` | No Team ID in the signature | signing settings |
 | `app-group-unavailable` | The entitlement is missing or names another group | entitlements |
-| `app-rejected`, `tool-rejected` | The other side's signature is not the expected one | identifiers and team |
-| `different-app-copy` | Another copy of the app is serving | quit it |
+| `app-rejected`, `tool-rejected` | The other side's signature is not the expected one, or an update replaced the files of the running app | identifiers and team; quit the app |
+| `different-app-copy` | Another copy of the app is serving, or an update moved the running one aside | quit it |
 | `app-version-mismatch` | The running app is of another build | quit the app, so that the new one starts |
 | `app-not-running` | Not running, and starting it was not allowed | `LaunchPolicy` |
 | `app-not-serving` | It runs and does not answer | whether it called `start()` |

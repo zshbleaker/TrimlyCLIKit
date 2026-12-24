@@ -199,8 +199,10 @@ tool's from the `__TEXT,__info_plist` section of its executable. A tool that
 prints its own version should read it from there too: `Bundle.main` finds no
 `Info.plist` when the tool was started through a symbolic link.
 
-After an update the old app can still be running. The tool then fails with
-`app-version-mismatch` until the app has quit.
+After an update the old app can still be running. The tool refuses it until it has
+quit, mostly with `different-app-copy` or `app-rejected`: the files of the running
+app were moved or are gone, and the signature is checked before the version. Tell
+people to quit the app when they see one of these codes, as Notes does.
 
 ## Installing into the PATH
 
