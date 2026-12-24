@@ -16,8 +16,7 @@ details.
 
 ## Supported versions
 
-Nothing has been released yet. After 1.0.0, fixes go into the newest version of
-the newest major version.
+Fixes go into the newest version of the newest major version.
 
 ## Reporting a vulnerability
 

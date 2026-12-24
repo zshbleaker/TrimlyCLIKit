@@ -4,9 +4,9 @@ All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org). The default protocol has a version of
 its own, which is named where it changes.
 
-## Unreleased
+## [1.0.0] - 2026-12-24
 
-The first version, to be 1.0.0.
+The first version.
 
 ### Added
 

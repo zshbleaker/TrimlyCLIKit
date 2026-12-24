@@ -8,8 +8,6 @@ the other.
 The app keeps its database, its decisions and its state. The tool sends a typed
 request and gets a typed answer that a script can use.
 
-1.0.0 is not released yet.
-
 ## Thirty seconds
 
 In a file that both the app and the tool compile (every file here starts with
