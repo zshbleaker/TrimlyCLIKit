@@ -221,7 +221,7 @@ extension ClientSession {
     private static func decode(
         _ payload: Data, in phase: ExchangePhase, codec: Codec
     ) throws -> ServerMessage<Codec> {
-        guard PayloadLimits.accepts(payload) else { throw ExchangeError.unreadableMessage }
+        try PayloadLimits.check(payload)
         return try codec.decodeServerMessage(payload, in: phase)
     }
 

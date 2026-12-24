@@ -244,11 +244,13 @@ struct ConnectionServerTests {
 
     @Test func messagesThatCannotBeReadAreRefusedWithoutARequestID() async throws {
         let deep = Data((String(repeating: "[", count: 40) + String(repeating: "]", count: 40)).utf8)
+        let utf16 = try #require("{}".data(using: .utf16))
         var foreign = Note.hello
         foreign.level = 9
         let hellos: [(Data, String)] = [
             (try JSONEncoder().encode(Note(kind: "what")), "hello: Trouble(text: \"not hi\")"),
-            (deep, "hello: unreadableMessage"),
+            (deep, "hello: nestedTooDeep(limit: 32)"),
+            (utf16, "hello: unreadableMessage"),
             (try JSONEncoder().encode(foreign), "you speak 9"),
         ]
         for (payload, text) in hellos {
@@ -259,7 +261,8 @@ struct ConnectionServerTests {
 
         let requests: [(Data, String)] = [
             (try JSONEncoder().encode(Note.hello), "request: Trouble(text: \"not ask\")"),
-            (deep, "request: unreadableMessage"),
+            (deep, "request: nestedTooDeep(limit: 32)"),
+            (utf16, "request: unreadableMessage"),
         ]
         for (payload, text) in requests {
             let tool = try await greet(server())

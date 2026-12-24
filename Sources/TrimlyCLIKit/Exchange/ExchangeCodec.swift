@@ -131,7 +131,8 @@ public enum RefusalReason: Sendable {
     /// The tool speaks another major version of the protocol.
     case protocolMismatch(peerMajor: Int)
     /// The first message could not be read. The error is the codec's own, or
-    /// ``ExchangeError/unreadableMessage`` when the codec never saw it.
+    /// ``ExchangeError/unreadableMessage`` or ``ExchangeError/nestedTooDeep(limit:)``
+    /// when the codec never saw it.
     case unreadableHello(any Error)
     /// The request could not be read. The error is as for ``unreadableHello(_:)``.
     case unreadableRequest(any Error)

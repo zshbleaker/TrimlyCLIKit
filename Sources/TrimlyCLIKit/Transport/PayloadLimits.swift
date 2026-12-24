@@ -10,10 +10,13 @@ import Foundation
 
 enum PayloadLimits {
     static func accepts(_ payload: Data) -> Bool {
-        // `JSONDecoder` also reads UTF-16 and UTF-32, where the byte scan below
-        // can be led astray. Their JSON always holds a zero byte, and UTF-8
-        // JSON never does.
-        !payload.contains(0) && nestingDepth(of: payload) <= Limits.maximumDepth
+        isUTF8JSON(payload) && nestingDepth(of: payload) <= Limits.maximumDepth
+    }
+
+    /// `JSONDecoder` also reads UTF-16 and UTF-32, where the byte scan below can be
+    /// led astray. Their JSON always holds a zero byte, and UTF-8 JSON never does.
+    static func isUTF8JSON(_ payload: Data) -> Bool {
+        !payload.contains(0)
     }
 
     /// The deepest `[` / `{` nesting in `json`, ignoring brackets in strings.

@@ -115,7 +115,7 @@ struct SessionOpeningTests {
         let depth = Limits.maximumDepth + 1
         let deep = Data((String(repeating: "[", count: depth) + String(repeating: "]", count: depth)).utf8)
         writeRaw(try Frame.encode(deep), to: app)
-        await #expect(throws: ExchangeError.unreadableMessage) { _ = try await open(codec, on: tool) }
+        await #expect(throws: ExchangeError.nestedTooDeep(limit: Limits.maximumDepth)) { _ = try await open(codec, on: tool) }
         #expect(codec.decoded.count == 0)
     }
 

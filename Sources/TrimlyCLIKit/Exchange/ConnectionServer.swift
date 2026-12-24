@@ -236,7 +236,7 @@ final class ConnectionServer<Codec: ExchangeCodec>: Sendable {
     }
 
     private func decode<T>(_ payload: Data, with decoder: (Data) throws -> T) throws -> T {
-        guard PayloadLimits.accepts(payload) else { throw ExchangeError.unreadableMessage }
+        try PayloadLimits.check(payload)
         return try decoder(payload)
     }
 

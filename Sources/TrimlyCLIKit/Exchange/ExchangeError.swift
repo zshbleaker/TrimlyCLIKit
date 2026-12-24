@@ -25,8 +25,10 @@ public enum ExchangeError: Error, Equatable, Sendable {
     /// The app sent a message that has no place in this phase. The type is the
     /// app's text.
     case unexpectedMessage(type: String, phase: ExchangePhase)
-    /// A message nests too deep or is not UTF-8 JSON, so it was not decoded.
+    /// A message is not UTF-8 JSON, so it was not decoded.
     case unreadableMessage
+    /// A message nests deeper than this, so it was not decoded.
+    case nestedTooDeep(limit: Int)
     case progressForAnotherRequest
     case replyToAnotherRequest
     /// An answer that does not say which request it is for.
@@ -53,6 +55,7 @@ extension ExchangeError: LocalizedError {
         case .alreadyPerformed: "The session has already carried a request."
         case .unexpectedMessage(let type, _): "The app sent an unexpected “\(type)” message."
         case .unreadableMessage: "A message could not be read."
+        case .nestedTooDeep(let limit): "A message nests deeper than \(limit) levels."
         case .progressForAnotherRequest: "The app sent progress for a different request."
         case .replyToAnotherRequest: "The app answered a different request."
         case .replyWithoutRequestID: "The app's answer does not say which request it is for."
@@ -62,5 +65,14 @@ extension ExchangeError: LocalizedError {
             "The connection failed after the request was sent (\(error)). The app may have carried it out."
         case .unexpectedClientMessage: "The tool sent an unexpected message."
         }
+    }
+}
+
+extension PayloadLimits {
+    /// Throws what is wrong with `payload`. Every message passes this before its codec
+    /// sees it.
+    static func check(_ payload: Data) throws(ExchangeError) {
+        guard !accepts(payload) else { return }
+        throw isUTF8JSON(payload) ? .nestedTooDeep(limit: Limits.maximumDepth) : .unreadableMessage
     }
 }
