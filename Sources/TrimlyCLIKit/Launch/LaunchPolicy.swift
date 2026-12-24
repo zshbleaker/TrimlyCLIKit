@@ -1,0 +1,58 @@
+//
+//  LaunchPolicy.swift
+//  TrimlyCLIKit
+//
+//  What a tool decides about starting its app, and what it may replace or
+//  watch. Which app is started is not among it: the library passes on the app
+//  the tool is embedded in, and nothing here can add an argument to the start.
+//
+
+import struct Foundation.URL
+
+/// Whether a tool may start its app, and how long it waits for it.
+public struct LaunchPolicy: Equatable, Sendable {
+    /// Whether an app that is not running is started. If false, a tool that nobody
+    /// answers fails at once with ``LaunchError/notRunning`` or
+    /// ``LaunchError/notServing``.
+    public var allowsLaunching: Bool
+    /// How long a start may take, from the moment nobody answered. Waiting for another
+    /// tool that is starting the app counts too.
+    public var startupTimeout: Duration
+
+    /// 30 seconds.
+    public static let defaultStartupTimeout: Duration = Limits.startupTimeout
+
+    public init(allowsLaunching: Bool = true, startupTimeout: Duration = Self.defaultStartupTimeout) {
+        self.allowsLaunching = allowsLaunching
+        self.startupTimeout = startupTimeout
+    }
+}
+
+/// What a tool is waiting for. It is reported at most once for one connection, and not
+/// at all when the app answers right away.
+///
+/// A later minor version may add cases, so a `switch` over them needs an
+/// `@unknown default`.
+#if hasAttribute(nonexhaustive)
+@nonexhaustive
+#endif
+public enum LaunchStage: Equatable, Sendable {
+    /// The app is being started.
+    case launching
+    /// The app runs already and does not answer yet. It is not opened again.
+    case waitingForRunningApp
+}
+
+/// How a tool finds running copies of its app and has the app opened.
+/// ``WorkspaceLaunchActions`` is the one to use, except in tests.
+public protocol LaunchActions: Sendable {
+    /// The paths of the running apps with this bundle identifier, wherever they are.
+    func runningAppPaths(bundleIdentifier: String) -> [String]
+
+    /// Asks the system to open the app at `url` in the background. If that very copy
+    /// runs, no second one may be started.
+    ///
+    /// It may return late or never: the library does not wait for it, and an error only
+    /// counts as long as the app does not answer.
+    func openApp(at url: URL) async throws
+}
