@@ -20,16 +20,9 @@ public struct WorkspaceLaunchActions: LaunchActions {
             .compactMap { $0.bundleURL?.path(percentEncoded: false) }
     }
 
-    public func openApp(at url: URL) async throws {
-        let configuration = Self.openConfiguration()
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            NSWorkspace.shared.openApplication(at: url, configuration: configuration) { @Sendable _, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume()
-                }
-            }
+    public func openApp(at url: URL, completion: @escaping @Sendable ((any Error)?) -> Void) {
+        NSWorkspace.shared.openApplication(at: url, configuration: Self.openConfiguration()) { @Sendable _, error in
+            completion(error)
         }
     }
 

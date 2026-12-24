@@ -181,12 +181,9 @@ private final class OpenRequest: Sendable {
     var failure: String? { reason.withLock { $0 } }
 
     init(actions: any LaunchActions, app: URL) {
-        Task.immediate {
-            do {
-                try await actions.openApp(at: app)
-            } catch {
-                self.reason.withLock { $0 = error.localizedDescription }
-            }
+        actions.openApp(at: app) { error in
+            guard let error else { return }
+            self.reason.withLock { $0 = error.localizedDescription }
         }
     }
 }

@@ -50,7 +50,8 @@ public protocol LaunchActions: Sendable {
     /// Asks the system to open the app at `url` in the background. If that very copy
     /// runs, no second one may be started.
     ///
-    /// It may return late or never: the library does not wait for it, and an error only
-    /// counts as long as the app does not answer.
-    func openApp(at url: URL) async throws
+    /// Returns at once. Call `completion` with nil once the app is open, or with the reason
+    /// why it is not. That may come late, on any thread, or never: the library does not wait
+    /// for it, and an error only counts as long as the app does not answer.
+    func openApp(at url: URL, completion: @escaping @Sendable ((any Error)?) -> Void)
 }

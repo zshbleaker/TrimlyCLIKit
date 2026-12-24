@@ -134,12 +134,21 @@ final class FakeLaunchActions: LaunchActions {
         }
     }
 
-    func openApp(at url: URL) async throws {
+    func openApp(at url: URL, completion: @escaping @Sendable ((any Error)?) -> Void) {
         let number = state.withLock { state in
             state.opened.append(url)
             return state.opened.count
         }
-        try await onOpen(number)
+        // The first part of `onOpen` runs before this returns, as on a clock that takes no
+        // real time everything else would be over before it.
+        Task.immediate {
+            do {
+                try await onOpen(number)
+                completion(nil)
+            } catch {
+                completion(error)
+            }
+        }
     }
 }
 
