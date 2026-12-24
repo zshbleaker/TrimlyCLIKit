@@ -7,68 +7,20 @@ time and expects check-bundle.py to notice each.
 
 Needs signing values, see README.md.
 """
-import hashlib
 import json
 import os
 from pathlib import Path
-import platform
 import plistlib
 import shutil
 import subprocess
 import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[1]
-NOTES = ROOT / 'Examples/Notes'
+from support import (APP_BINARY, LIBRARY, LIBRARY_BINARY, PATIENCE, ROOT, TOOL, Failure, Signer, build, clone,
+                     edit, expect, fresh, missing_signing_values, must, remove_debug_runpaths, run)
+
 WORK = ROOT / 'build/packaging'
 PRODUCTS = WORK / 'DerivedData/Build/Products/Debug'
-LIBRARY = Path('Contents/Frameworks/TrimlyCLIKit.framework')
-LIBRARY_BINARY = LIBRARY / 'Versions/A/TrimlyCLIKit'
-APP_BINARY = Path('Contents/MacOS/Notes')
-TOOL = Path('Contents/Helpers/notes')
-# Detects a hang; no statement about speed.
-PATIENCE = 60
-
-
-class Failure(Exception):
-    pass
-
-
-def expect(condition, message):
-    if not condition:
-        raise Failure(message)
-
-
-def run(*command, **options):
-    return subprocess.run([str(part) for part in command], capture_output=True, text=True, timeout=PATIENCE, **options)
-
-
-def must(*command):
-    result = run(*command)
-    expect(result.returncode == 0, f'{" ".join(map(str, command))}\n{result.stdout}{result.stderr}')
-    return result.stdout
-
-
-# Building
-
-def build():
-    log = WORK / 'build.log'
-    with open(log, 'w') as output:
-        status = subprocess.run(
-            ['/usr/bin/xcodebuild', '-project', NOTES / 'Notes.xcodeproj', '-scheme', 'Notes',
-             '-configuration', 'Debug', '-destination', f'platform=macOS,arch={platform.machine()}',
-             '-derivedDataPath', WORK / 'DerivedData', 'LD_GENERATE_MAP_FILE=YES', 'build'],
-            stdout=output, stderr=subprocess.STDOUT).returncode
-    lines = log.read_text(errors='replace').splitlines()
-    # This tool runs for every target, and says so for each without App Intents.
-    for line in {line for line in lines if 'warning: ' in line and 'appintentsmetadataprocessor' not in line}:
-        print(f'note  {line}')
-    if status != 0:
-        print('\n'.join([line for line in lines if 'error: ' in line] or lines[-20:]))
-        raise Failure(f'the build failed, see {log}')
-    link_maps = sorted((WORK / 'DerivedData/Build/Intermediates.noindex/Notes.build').rglob('*-LinkMap-*.txt'))
-    expect(len(link_maps) == 2, f'expected a link map of the app and one of the tool: {link_maps}')
-    return PRODUCTS / 'Notes.app', link_maps
 
 
 def check_bundle(app, *options):
@@ -143,57 +95,15 @@ def expect_no_start(app):
 
 # Broken copies
 
-class Signer:
-    """Signs again what a fixture changed, with the certificate of the build."""
-
-    def __init__(self, app):
-        folder = fresh(WORK / 'signing')
-        must('/usr/bin/codesign', '-d', f'--extract-certificates={folder}/certificate', app)
-        # codesign names an identity by the SHA-1 of its certificate.
-        self.identity = hashlib.sha1((folder / 'certificate0').read_bytes()).hexdigest()
-        self.entitlements = {}
-        for binary in (Path(), TOOL):
-            values = plistlib.loads(must('/usr/bin/codesign', '-d', '--entitlements', '-', '--xml', app / binary).encode())
-            # Only Debug builds have it.
-            values.pop('com.apple.security.get-task-allow', None)
-            self.entitlements[binary] = folder / f'{binary.name or "app"}.entitlements'
-            self.entitlements[binary].write_bytes(plistlib.dumps(values))
-
-    def sign(self, path, *options, hardened=True):
-        must('/usr/bin/codesign', '--force', '--sign', self.identity, '--timestamp=none',
-             *(['--options', 'runtime'] if hardened else []), *options, path)
-
-    def seal(self, app, *parts):
-        """Sign the given parts, then the app around them."""
-        for part in parts:
-            entitlements = self.entitlements.get(part)
-            self.sign(app / part, *(['--entitlements', entitlements] if entitlements else []))
-        self.sign(app, '--entitlements', self.entitlements[Path()])
-
-
-def fresh(folder):
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
-    return folder
-
-
 def copy(app, name):
-    target = fresh(WORK / 'fixtures' / name) / app.name
-    must('/bin/cp', '-Rc', app, target)
-    return target
-
-
-def edit(binary, *options):
-    must('/usr/bin/install_name_tool', *options, binary)
+    return clone(app, WORK / 'fixtures' / name)
 
 
 def as_release_links_it(app, signer):
     """The app without what Xcode adds to a Debug build only: two runpaths in
     front of the project's own, and get-task-allow."""
     clean = copy(app, 'clean')
-    build_folder = PRODUCTS / 'PackageFrameworks'
-    for binary in (LIBRARY_BINARY, TOOL, APP_BINARY):
-        edit(clean / binary, '-delete_rpath', '@loader_path', '-delete_rpath', build_folder)
+    remove_debug_runpaths(clean, PRODUCTS)
     signer.seal(clean, LIBRARY, TOOL)
     return clean
 
@@ -288,13 +198,19 @@ def broken_copies(clean, signer):
     fixture('tool without entitlements', tool_without_entitlements, {'entitlements'})
 
 
+def build_with_link_maps():
+    app, _ = build(WORK, 'LD_GENERATE_MAP_FILE=YES')
+    link_maps = sorted((WORK / 'DerivedData/Build/Intermediates.noindex/Notes.build').rglob('*-LinkMap-*.txt'))
+    expect(len(link_maps) == 2, f'expected a link map of the app and one of the tool: {link_maps}')
+    return app, link_maps
+
+
 def main():
-    if not (NOTES / 'Local.xcconfig').is_file():
-        print(f'NOT RUN: no signing values. Copy {NOTES}/Local.xcconfig.example to Local.xcconfig and fill it in.')
+    if missing_signing_values():
         return 2
     try:
         fresh(WORK)
-        built, link_maps = build()
+        built, link_maps = build_with_link_maps()
         link_map_options = [option for path in link_maps for option in ('--link-map', path)]
         expect_failures('Debug build', built, set(), '--debug-build', *link_map_options)
         # A strict check must not take a Debug build for something to ship.
@@ -306,7 +222,7 @@ def main():
         # the one in the bundle is a failure the processes would report.
         run_processes(moved)
 
-        signer = Signer(moved)
+        signer = Signer(moved, WORK / 'signing')
         clean = as_release_links_it(moved, signer)
         expect_failures('without the Debug additions', clean, set())
         run_processes(clean)

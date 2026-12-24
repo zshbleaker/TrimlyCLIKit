@@ -12,6 +12,7 @@ import Foundation
 import MachO
 
 enum EmbeddedVersion {
+    /// Written like the library's `CLIVersion`, so the two can be compared.
     static var current: String? {
         let header = #dsohandle.assumingMemoryBound(to: mach_header_64.self)
         var size: UInt = 0

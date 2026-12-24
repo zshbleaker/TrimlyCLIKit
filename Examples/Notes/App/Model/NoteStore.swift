@@ -22,8 +22,11 @@ final class NoteStore {
         Note(id: UUID(), title: "Return the library book"),
     ]
 
-    func add(title: String) {
-        notes.append(Note(id: UUID(), title: title))
+    @discardableResult
+    func add(title: String) -> Note {
+        let note = Note(id: UUID(), title: title)
+        notes.append(note)
+        return note
     }
 
     func remove(_ note: Note) {

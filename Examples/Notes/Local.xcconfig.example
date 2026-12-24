@@ -9,5 +9,6 @@ DEVELOPMENT_TEAM = ABCDE12345
 //     security find-identity -v -p codesigning
 // CODE_SIGN_IDENTITY = 0123456789ABCDEF0123456789ABCDEF01234567
 
-// Optional.
+// Optional. The identifiers in SharedCommands/NotesIdentity.swift have to say
+// the same.
 // NOTES_IDENTIFIER_PREFIX = com.example

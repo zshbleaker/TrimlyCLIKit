@@ -22,6 +22,9 @@ struct NotesView: View {
                 .onSubmit(add)
                 .padding()
         }
+        #if NOTES_PROCESS_TEST
+        .background(InvisibleWindow())
+        #endif
     }
 
     private func add() {
