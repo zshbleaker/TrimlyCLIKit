@@ -42,20 +42,6 @@ final class FileLock: Sendable {
         }
     }
 
-    /// Polls `tryAcquire` until it succeeds or `timeout` passes (`.timeout`).
-    /// Sleeps between tries, so no thread is held while waiting; honours task
-    /// cancellation.
-    static func acquire(_ url: URL, timeout: Duration) async throws -> FileLock {
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: timeout)
-        while true {
-            if let lock = try tryAcquire(url) { return lock }
-            let now = clock.now
-            guard now < deadline else { throw TransportError.timeout }
-            try await Task.sleep(for: min(Limits.lockPollInterval, now.duration(to: deadline)))
-        }
-    }
-
     /// Whether another open file description holds the lock right now. An
     /// error other than "busy" counts as not held: only a real holder is
     /// proof that someone is still at work.

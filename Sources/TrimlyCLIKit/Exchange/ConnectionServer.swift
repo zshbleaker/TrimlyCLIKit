@@ -66,11 +66,12 @@ final class ConnectionServer<Codec: ExchangeCodec>: Sendable {
         handlers: ExchangeHandlers<Codec>,
         endpoint: ResolvedEndpoint,
         activity: ConnectionActivity = ConnectionActivity(),
+        check: PeerCheck? = nil,
         onEvent: @escaping @Sendable (ServerEvent) -> Void = { _ in }
     ) {
         self.init(
             codec: codec, protocolMajor: endpoint.configuration.protocolMajor, handlers: handlers,
-            activity: activity, check: .tool(of: endpoint), onEvent: onEvent
+            activity: activity, check: check ?? .tool(of: endpoint), onEvent: onEvent
         )
     }
 

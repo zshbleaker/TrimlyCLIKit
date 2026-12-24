@@ -21,7 +21,10 @@ let package = Package(
         .target(name: "TrimlyCLIKit", swiftSettings: swiftSettings),
         // Frames, sockets, locks: no signed process needed.
         .testTarget(name: "TransportTests", dependencies: ["TrimlyCLIKit"], swiftSettings: swiftSettings),
-        .testTarget(name: "TrimlyCLIKitTests", dependencies: ["TrimlyCLIKit"], swiftSettings: swiftSettings),
+        .testTarget(
+            name: "TrimlyCLIKitTests", dependencies: ["TrimlyCLIKit"],
+            resources: [.copy("Protocol/Samples")], swiftSettings: swiftSettings
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

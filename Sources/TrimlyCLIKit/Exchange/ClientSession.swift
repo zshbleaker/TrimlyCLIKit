@@ -158,13 +158,13 @@ enum SessionOpening<Codec: ExchangeCodec>: Sendable {
 extension ClientSession {
     /// Connects to the app at `endpoint`, checks it, and opens a session.
     static func open(
-        codec: Codec, hello: Codec.Hello, endpoint: ResolvedEndpoint
+        codec: Codec, hello: Codec.Hello, endpoint: ResolvedEndpoint, check: PeerCheck? = nil
     ) async throws -> SessionOpening<Codec> {
         try await open(
             codec: codec, hello: hello,
             appPath: endpoint.appPath, protocolMajor: endpoint.configuration.protocolMajor
         ) {
-            try await VerifiedConnection.connect(toSocketAt: endpoint.socketPath, check: .app(at: endpoint))
+            try await VerifiedConnection.connect(toSocketAt: endpoint.socketPath, check: check ?? .app(at: endpoint))
         }
     }
 

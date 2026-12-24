@@ -11,6 +11,7 @@ import AppKit
 
 /// Finds and opens the app with `NSWorkspace`.
 public struct WorkspaceLaunchActions: LaunchActions {
+    /// It has no settings. Nothing is looked up or opened yet.
     public init() {}
 
     public func runningAppPaths(bundleIdentifier: String) -> [String] {

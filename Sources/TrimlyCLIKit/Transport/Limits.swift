@@ -72,4 +72,8 @@ enum Limits {
     /// How long the reply waits for a progress write the tool has not taken,
     /// once the handler is done. Never applied while the handler runs.
     static let stalledWriteLimit: Duration = .seconds(30)
+
+    // MARK: Commands
+
+    static let maximumCommandNameBytes = 100
 }

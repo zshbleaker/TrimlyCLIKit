@@ -28,9 +28,14 @@ import Foundation
 ///
 /// Its functions are called from any thread, and must not block.
 public protocol ExchangeCodec: Sendable {
+    /// The tool's first message. It says at least which version of the protocol the tool
+    /// speaks.
     associatedtype Hello: Sendable
+    /// The app's answer to the hello.
     associatedtype Welcome: Sendable
+    /// What the tool wants. It carries an id that no other request has.
     associatedtype Request: Sendable
+    /// How far a request has come. A snapshot, not a change: some are never sent.
     associatedtype Progress: Sendable
     /// What the app's handler returns. It may itself say that the request failed.
     associatedtype Reply: Sendable
@@ -42,14 +47,18 @@ public protocol ExchangeCodec: Sendable {
 
     // MARK: Tool side
 
+    /// The payload of the first message.
     func encode(hello: Hello) throws -> Data
+    /// The payload of the request, after ``prepared(_:at:)``. One over 1 MiB is not sent.
     func encode(request: Request) throws -> Data
+    /// The payload that asks the app to stop the request with this id.
     func encode(cancel requestID: UUID) throws -> Data
 
     /// Reads a message from the app. What may arrive depends on `phase`: a type
     /// that has no place there is ``ServerMessage/other(type:)``.
     func decodeServerMessage(_ payload: Data, in phase: ExchangePhase) throws -> ServerMessage<Self>
 
+    /// The major version of the protocol the app speaks. It must be the tool's own.
     func protocolMajor(of welcome: Welcome) -> Int
 
     /// Throws the product's own error when this tool must not use the app that
@@ -71,16 +80,26 @@ public protocol ExchangeCodec: Sendable {
 
     // MARK: App side
 
+    /// Reads the tool's first message. Must succeed for another major version, or the tool
+    /// is told that its message is unreadable instead of what is wrong.
     func decodeHello(_ payload: Data) throws -> Hello
+    /// The major version of the protocol the tool speaks. The app turns another one than its
+    /// own away with ``RefusalReason/protocolMismatch(peerMajor:)``.
     func protocolMajor(of hello: Hello) -> Int
+    /// Reads the request. An error turns the tool away with
+    /// ``RefusalReason/unreadableRequest(_:)``.
     func decodeRequest(_ payload: Data) throws -> Request
     /// The id of the request to cancel. Throws when `payload` is not a cancel.
     func decodeCancel(_ payload: Data) throws -> UUID
 
+    /// The payload of the answer to a hello.
     func encode(welcome: Welcome) throws -> Data
+    /// The payload of one progress message. One that throws or is over 1 MiB is skipped.
     /// - Parameter sequence: counts from 1. A number is missing when a snapshot
     ///   could not be sent.
     func encode(progress: Progress, for requestID: UUID, sequence: Int) throws -> Data
+    /// The payload of the last message. One over 1 MiB is replaced, see
+    /// ``oversizedReply(for:bytes:limit:)``.
     func encode(reply: Reply) throws -> Data
 
     /// The answer to a tool that is turned away before its request is known. Put
@@ -92,6 +111,7 @@ public protocol ExchangeCodec: Sendable {
 }
 
 extension ExchangeCodec {
+    /// `request`, unchanged.
     public func prepared(_ request: Request, at date: Date) -> Request { request }
 }
 
@@ -105,7 +125,9 @@ public enum ExchangePhase: Sendable {
 
 /// A message from the app, as a codec read it.
 public enum ServerMessage<Codec: ExchangeCodec>: Sendable {
+    /// The answer to the hello.
     case welcome(Codec.Welcome)
+    /// How far the request with this id has come.
     case progress(UUID, Codec.Progress)
     /// The answer. An answer without an id is an error.
     case reply(UUID?, Codec.Reply)

@@ -18,6 +18,7 @@ public struct Connector<Codec: ExchangeCodec>: Sendable {
     private let codec: Codec
     private let policy: LaunchPolicy
     private let actions: any LaunchActions
+    private let check: PeerCheck
 
     /// Finds the app that contains the running tool. Nothing is sent or started yet.
     ///
@@ -31,11 +32,16 @@ public struct Connector<Codec: ExchangeCodec>: Sendable {
         self.init(endpoint: try .forTool(configuration), codec: codec, launching: policy, actions: actions)
     }
 
-    init(endpoint: ResolvedEndpoint, codec: Codec, launching policy: LaunchPolicy, actions: any LaunchActions) {
+    /// - Parameter check: the real one, except in tests.
+    init(
+        endpoint: ResolvedEndpoint, codec: Codec, launching policy: LaunchPolicy, actions: any LaunchActions,
+        check: PeerCheck? = nil
+    ) {
         self.endpoint = endpoint
         self.codec = codec
         self.policy = policy
         self.actions = actions
+        self.check = check ?? .app(at: endpoint)
     }
 
     /// Opens a session with the app, which is started first when nobody answers and the
@@ -52,7 +58,7 @@ public struct Connector<Codec: ExchangeCodec>: Sendable {
     ) async throws -> ClientSession<Codec> {
         let coordinator = LaunchCoordinator(endpoint: endpoint, policy: policy, actions: actions, onStage: onStage)
         return try await coordinator.session {
-            switch try await ClientSession.open(codec: codec, hello: hello, endpoint: endpoint) {
+            switch try await ClientSession.open(codec: codec, hello: hello, endpoint: endpoint, check: check) {
             case .ready(let session): .ready(session)
             case .starting: .starting
             }

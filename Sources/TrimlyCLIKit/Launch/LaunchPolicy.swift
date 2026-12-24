@@ -19,10 +19,8 @@ public struct LaunchPolicy: Equatable, Sendable {
     /// tool that is starting the app counts too.
     public var startupTimeout: Duration
 
-    /// 30 seconds.
-    public static let defaultStartupTimeout: Duration = Limits.startupTimeout
-
-    public init(allowsLaunching: Bool = true, startupTimeout: Duration = Self.defaultStartupTimeout) {
+    /// The app is started, unless told otherwise, and has 30 seconds for it.
+    public init(allowsLaunching: Bool = true, startupTimeout: Duration = .seconds(30)) {
         self.allowsLaunching = allowsLaunching
         self.startupTimeout = startupTimeout
     }

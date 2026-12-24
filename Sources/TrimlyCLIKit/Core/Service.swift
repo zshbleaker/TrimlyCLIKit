@@ -27,10 +27,21 @@ public final class Service<Codec: ExchangeCodec>: Sendable {
     ///   - makeHandlers: builds the answers. It is only called when this process owns the
     ///     endpoint, so it may take up what another copy must not touch while it serves.
     ///     It is called again when the socket could not be bound.
-    public init(
+    public convenience init(
         host: PreparedHost,
         codec: Codec,
         onEvent: @escaping @Sendable (ServerEvent) -> Void = { _ in },
+        makeHandlers: @escaping @Sendable () async throws -> ExchangeHandlers<Codec>
+    ) {
+        self.init(host: host, codec: codec, check: nil, onEvent: onEvent, makeHandlers: makeHandlers)
+    }
+
+    /// - Parameter check: nil for the real one. Tests pass another.
+    init(
+        host: PreparedHost,
+        codec: Codec,
+        check: PeerCheck?,
+        onEvent: @escaping @Sendable (ServerEvent) -> Void,
         makeHandlers: @escaping @Sendable () async throws -> ExchangeHandlers<Codec>
     ) {
         let activity = ConnectionActivity()
@@ -43,7 +54,7 @@ public final class Service<Codec: ExchangeCodec>: Sendable {
         }, serve: { endpoint in
             let server = ConnectionServer(
                 codec: codec, handlers: try await makeHandlers(), endpoint: endpoint,
-                activity: activity, onEvent: onEvent
+                activity: activity, check: check, onEvent: onEvent
             )
             try server.start(socketPath: endpoint.socketPath)
             return { server.stop() }

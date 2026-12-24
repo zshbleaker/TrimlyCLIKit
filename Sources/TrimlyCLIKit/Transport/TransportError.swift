@@ -39,9 +39,11 @@ public enum TransportError: Error, Equatable, Sendable {
     case peerRejected(String)
     /// The peer is the right app, but another copy of it (its bundle path).
     case differentAppInstance(String)
+    /// The other side was silent, or did not read, for too long.
     case timeout
     /// The stream ended before a whole frame or reply.
     case disconnected
+    /// The other side does not follow the wire format.
     case frame(FrameError)
 }
 

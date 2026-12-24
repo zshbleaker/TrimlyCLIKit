@@ -53,6 +53,7 @@ public enum CancelDisposition: Sendable {
 
 /// One running request, as its handler sees it. Can be used from any thread.
 public struct RequestContext<Progress: Sendable>: Sendable {
+    /// The id the tool gave its request.
     public let requestID: UUID
     private let ending: RequestEnding
     private let sink: AsyncStream<Progress>.Continuation

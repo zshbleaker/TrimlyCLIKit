@@ -29,7 +29,9 @@ public enum ExchangeError: Error, Equatable, Sendable {
     case unreadableMessage
     /// A message nests deeper than this, so it was not decoded.
     case nestedTooDeep(limit: Int)
+    /// The app reported progress of a request that is not this session's.
     case progressForAnotherRequest
+    /// The app answered a request that is not this session's.
     case replyToAnotherRequest
     /// An answer that does not say which request it is for.
     case replyWithoutRequestID
