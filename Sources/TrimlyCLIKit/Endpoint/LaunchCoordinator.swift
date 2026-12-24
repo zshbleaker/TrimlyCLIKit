@@ -11,7 +11,9 @@
 //      3  If this copy of the app runs already, it is not opened. Opening a
 //         running app brings it to the front and may open a window, and does
 //         not make it serve. It has not bound its socket yet, or is so busy
-//         that its queue of connections is full, which looks the same.
+//         that its queue of connections is full, which looks the same. Should it
+//         end while it is waited for, go on with 4: it may just have quit, or
+//         the system may still have listed a process that was already gone.
 //      4  Otherwise leave a launch ticket and ask the system to open the app.
 //      5  Try until the app is ready or the time is up. Then remove the ticket
 //         if it is still ours, and after that release the lock.
@@ -70,9 +72,10 @@ struct LaunchCoordinator<Time: Clock>: Sendable where Time.Duration == Duration 
         // A cancelled command must not start an app.
         try Task.checkCancellation()
 
-        if isThisCopyRunning() {
+        let isRunning = isThisCopyRunning()
+        if isRunning {
             onStage(.waitingForRunningApp)
-            return try await poll(attempt, until: deadline, opening: nil)
+            if let session = try await poll(attempt, until: deadline, opening: nil) { return session }
         }
         let ticket = LaunchTicket(appPath: endpoint.appPath, protocolMajor: endpoint.configuration.protocolMajor)
         do {
@@ -81,8 +84,13 @@ struct LaunchCoordinator<Time: Clock>: Sendable where Time.Duration == Duration 
             throw LaunchError.ticketNotWritable
         }
         defer { LaunchTicket.remove(at: endpoint.launchTicketURL, ifNonceIs: ticket.nonce) }
-        onStage(.launching)
-        return try await poll(attempt, until: deadline, opening: openApp())
+        // At most one report: a tool that waited is still waiting.
+        if !isRunning { onStage(.launching) }
+        // Only a poll that opened nothing returns without a session.
+        guard let session = try await poll(attempt, until: deadline, opening: openApp()) else {
+            throw LaunchError.notServing
+        }
+        return session
     }
 
     // MARK: Private
@@ -122,11 +130,13 @@ struct LaunchCoordinator<Time: Clock>: Sendable where Time.Duration == Duration 
     }
 
     /// - Parameter first: the request to open the app, or nil when it was running.
+    /// - Returns: nil when the app that was running has ended without answering,
+    ///   which only happens when `first` is nil.
     private func poll<Session>(
         _ attempt: () async throws -> SessionAttempt<Session>,
         until deadline: Time.Instant,
         opening first: OpenRequest?
-    ) async throws -> Session {
+    ) async throws -> Session? {
         var request = first
         var retryAt: Time.Instant?
         var hasRetried = false
@@ -146,6 +156,7 @@ struct LaunchCoordinator<Time: Clock>: Sendable where Time.Duration == Duration 
             try Task.checkCancellation()
 
             let now = clock.now
+            if first == nil, now < deadline, !isThisCopyRunning() { return nil }
             if let failure, !answered {
                 if let due = retryAt {
                     if now >= due, now < deadline {

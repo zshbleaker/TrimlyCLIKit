@@ -132,6 +132,25 @@ struct LaunchCoordinatorTests {
         expectNothingLeft()
     }
 
+    /// It quit or was killed, or the system still listed it a moment after its end.
+    @Test func aRunningCopyThatEndsWhileWaitedForIsStarted() async throws {
+        let fixture = fixture
+        let modes = Log<LaunchMode>()
+        let actions = FakeLaunchActions(running: [LaunchFixture.app]) { _ in modes.append(fixture.prepareHost().mode) }
+        let stages = Log<LaunchStage>()
+        let result = try await session(actions: actions, stages: stages) { count in
+            if count == 4 { actions.setRunning([]) }
+            if count < 8 { throw TransportError.endpointMissing }
+            return .ready("session")
+        }
+        #expect(result == "session")
+        #expect(actions.opened == [fixture.endpoint.appURL])
+        #expect(modes.all == [.background])
+        // Still one report: the tool is waiting either way.
+        #expect(stages.all == [.waitingForRunningApp])
+        expectNothingLeft()
+    }
+
     @Test func anAnswerDuringTheStartEndsTheWaiting() async {
         for error in [ProductError(), TransportError.peerRejected("x")] as [any Error] {
             let clock = SteppingClock()
