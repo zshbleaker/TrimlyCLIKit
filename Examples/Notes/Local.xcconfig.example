@@ -1,0 +1,13 @@
+// Copy to Local.xcconfig (ignored by git) and replace the placeholders.
+
+// The ten characters in parentheses behind the certificate's organizational
+// unit, also shown at developer.apple.com under Membership.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Needed only when the keychain holds several "Apple Development"
+// certificates: the SHA-1 of the one to use, from
+//     security find-identity -v -p codesigning
+// CODE_SIGN_IDENTITY = 0123456789ABCDEF0123456789ABCDEF01234567
+
+// Optional.
+// NOTES_IDENTIFIER_PREFIX = com.example

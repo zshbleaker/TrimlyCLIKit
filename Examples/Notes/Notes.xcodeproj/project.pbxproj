@@ -1,0 +1,395 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000101 /* TrimlyCLIKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000601 /* TrimlyCLIKit */; };
+		A10000000000000000000102 /* TrimlyCLIKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000602 /* TrimlyCLIKit */; };
+		A10000000000000000000103 /* notes in Embed Command Line Tool */ = {isa = PBXBuildFile; fileRef = A10000000000000000000202 /* notes */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		A10000000000000000000104 /* TrimlyCLIKit in Embed Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000601 /* TrimlyCLIKit */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000701 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000302;
+			remoteInfo = NotesCLI;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000403 /* Embed Command Line Tool */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				A10000000000000000000103 /* notes in Embed Command Line Tool */,
+			);
+			name = "Embed Command Line Tool";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000405 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				A10000000000000000000104 /* TrimlyCLIKit in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A10000000000000000000201 /* Notes.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Notes.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000202 /* notes */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = notes; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000203 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000204 /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Local.xcconfig.example; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A10000000000000000000211 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000212 /* CLI */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CLI;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000213 /* SharedCommands */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SharedCommands;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000000402 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000101 /* TrimlyCLIKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000412 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000102 /* TrimlyCLIKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000000221 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000211 /* App */,
+				A10000000000000000000212 /* CLI */,
+				A10000000000000000000213 /* SharedCommands */,
+				A10000000000000000000203 /* Signing.xcconfig */,
+				A10000000000000000000204 /* Local.xcconfig.example */,
+				A10000000000000000000222 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000222 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000201 /* Notes.app */,
+				A10000000000000000000202 /* notes */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000301 /* Notes */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000502 /* Build configuration list for PBXNativeTarget "Notes" */;
+			buildPhases = (
+				A10000000000000000000401 /* Sources */,
+				A10000000000000000000402 /* Frameworks */,
+				A10000000000000000000404 /* Resources */,
+				A10000000000000000000405 /* Embed Frameworks */,
+				A10000000000000000000403 /* Embed Command Line Tool */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000702 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000211 /* App */,
+				A10000000000000000000213 /* SharedCommands */,
+			);
+			name = Notes;
+			packageProductDependencies = (
+				A10000000000000000000601 /* TrimlyCLIKit */,
+			);
+			productName = Notes;
+			productReference = A10000000000000000000201 /* Notes.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000302 /* NotesCLI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000503 /* Build configuration list for PBXNativeTarget "NotesCLI" */;
+			buildPhases = (
+				A10000000000000000000411 /* Sources */,
+				A10000000000000000000412 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000212 /* CLI */,
+				A10000000000000000000213 /* SharedCommands */,
+			);
+			name = NotesCLI;
+			packageProductDependencies = (
+				A10000000000000000000602 /* TrimlyCLIKit */,
+			);
+			productName = notes;
+			productReference = A10000000000000000000202 /* notes */;
+			productType = "com.apple.product-type.tool";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2730;
+				LastUpgradeCheck = 2730;
+			};
+			buildConfigurationList = A10000000000000000000501 /* Build configuration list for PBXProject "Notes" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A10000000000000000000221;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A10000000000000000000611 /* XCLocalSwiftPackageReference "../.." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000000222 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000301 /* Notes */,
+				A10000000000000000000302 /* NotesCLI */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A10000000000000000000404 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10000000000000000000401 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000411 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000702 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000302 /* NotesCLI */;
+			targetProxy = A10000000000000000000701 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000000511 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000203 /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				REGISTER_APP_GROUPS = NO;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000512 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000203 /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				REGISTER_APP_GROUPS = NO;
+				SDKROOT = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		A10000000000000000000521 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = App/Notes.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_DEBUG_DYLIB = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NOTES_IDENTIFIER_PREFIX).Notes";
+				PRODUCT_NAME = Notes;
+			};
+			name = Debug;
+		};
+		A10000000000000000000522 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = App/Notes.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_DEBUG_DYLIB = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NOTES_IDENTIFIER_PREFIX).Notes";
+				PRODUCT_NAME = Notes;
+			};
+			name = Release;
+		};
+		A10000000000000000000531 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CLI/NotesCLI.entitlements;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NOTES_IDENTIFIER_PREFIX).Notes.CLI";
+				PRODUCT_MODULE_NAME = NotesCLI;
+				PRODUCT_NAME = notes;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		A10000000000000000000532 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CLI/NotesCLI.entitlements;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NOTES_IDENTIFIER_PREFIX).Notes.CLI";
+				PRODUCT_MODULE_NAME = NotesCLI;
+				PRODUCT_NAME = notes;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000000501 /* Build configuration list for PBXProject "Notes" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000511 /* Debug */,
+				A10000000000000000000512 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000502 /* Build configuration list for PBXNativeTarget "Notes" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000521 /* Debug */,
+				A10000000000000000000522 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000503 /* Build configuration list for PBXNativeTarget "NotesCLI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000531 /* Debug */,
+				A10000000000000000000532 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A10000000000000000000611 /* XCLocalSwiftPackageReference "../.." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000000000000000000601 /* TrimlyCLIKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TrimlyCLIKit;
+		};
+		A10000000000000000000602 /* TrimlyCLIKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TrimlyCLIKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A10000000000000000000001 /* Project object */;
+}

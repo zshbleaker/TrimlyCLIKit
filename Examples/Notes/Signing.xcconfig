@@ -1,0 +1,17 @@
+// Signing of the example, for the app and the tool alike.
+//
+// The values of one machine go into Local.xcconfig, which git ignores:
+// copy Local.xcconfig.example and fill it in.
+
+// By hand, and without a provisioning profile. A bare command-line tool has
+// nowhere to carry one, and macOS grants an App Group whose name starts with
+// the Team ID on the signature alone.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = Apple Development
+PROVISIONING_PROFILE_SPECIFIER =
+DEVELOPMENT_TEAM =
+
+// Notes and Notes.CLI are appended to this.
+NOTES_IDENTIFIER_PREFIX = com.example
+
+#include? "Local.xcconfig"
