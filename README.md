@@ -69,11 +69,15 @@ tool as an Xcode project.
   that it was started this way and can stay without a window.
 - **Both ends checked.** Each side verifies the other's code signature: Apple's
   anchor, the same team and the expected identifier.
-- **Typed commands**, with progress, cancellation and errors with stable codes.
+- **Typed commands**, with progress, cancellation and errors with stable codes and
+  details of any type.
 - **No silent repeat.** A request is sent at most once. If the connection fails
-  after it was sent, the error says that the outcome is unknown.
+  after it was sent, the error says that the outcome is unknown. A tool can choose
+  the id of its request, so that the app recognizes one that is sent again.
 - **One owner.** When two copies of the app run, one serves, and the other takes
-  over when it quits.
+  over when it quits. Each can prepare for that at the moment it begins to serve.
+- **A switch.** The app can turn its commands off. The tool is told so, and commands
+  that only say how things stand can go on working.
 - **A lower layer** for a protocol you already have: `Connector`, `Service` and
   `ExchangeCodec`.
 
@@ -135,8 +139,8 @@ has every setting.
 | `missing-team` | No Team ID in the signature | signing settings |
 | `app-group-unavailable` | The entitlement is missing or names another group | entitlements |
 | `app-rejected`, `tool-rejected` | The other side's signature is not the expected one, or an update replaced the files of the running app | identifiers and team; quit the app |
-| `different-app-copy` | Another copy of the app is serving, or an update moved the running one aside | quit it |
-| `app-version-mismatch` | The running app is of another build | quit the app, so that the new one starts |
+| `different-app-copy` | Another copy of the app is serving, or an update moved the running one aside | quit it; `underlyingError` has its path |
+| `app-version-mismatch` | The running app is of another build, which `error.app` names | quit the app, so that the new one starts |
 | `app-not-running` | Not running, and starting it was not allowed | `LaunchPolicy` |
 | `app-not-serving` | It runs and does not answer | whether it called `start()` |
 | `app-start-timeout` | It was opened and did not answer in time | the app's own start |
