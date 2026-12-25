@@ -39,16 +39,16 @@ struct RequestStream<Codec: ExchangeCodec>: Sendable {
             let reply = await handlers.handle(request, context)
             return ending.finish() ? reply : nil
         }
-        let watch = Task { await watch(request, id: requestID, ending: ending, work: work) }
+        let watcher = Task { await watch(request, id: requestID, ending: ending, work: work) }
 
         let reply = await work.value
-        watch.cancel()
+        watcher.cancel()
         sink.finish()
         await finish(sender)
         if let reply { await deliver(reply, for: requestID) }
         // Last: the app may still be deciding about a cancel that came too late,
         // and the reply does not wait for that.
-        await watch.value
+        await watcher.value
     }
 
     private func watch(
