@@ -32,10 +32,43 @@ struct ExportNotes: CLICommand {
     struct Output: Codable, Sendable { let exported: Int, isComplete: Bool }
 }
 
+struct AddNote: CLICommand {
+    static let name = "notes.add"
+    struct Input: Codable, Sendable { let title: String }
+    typealias Output = ListNotes.Note
+}
+
+/// Goes with the code `title-taken`.
+struct TakenTitle: Codable, Sendable { let noteID: String }
+
+struct ShowStatus: CLICommand {
+    static let name = "notes.status"
+    static let isAnsweredWhileDisabled = true
+    struct Input: Codable, Sendable {}
+    struct Output: Codable, Sendable { let isOn: Bool, noteCount: Int }
+}
+
 // MARK: - In the app
 
 actor NoteLibrary {
-    private let titles = ["Water the plants", "Return the library book", "Call home"]
+    private var titles = ["Water the plants", "Return the library book", "Call home"]
+    private var added: [UUID: ListNotes.Note] = [:]
+    var count: Int { titles.count }
+
+    func add(title: String, requestID: UUID) throws -> ListNotes.Note {
+        // Asked again, because the tool did not hear the answer.
+        if let note = added[requestID] { return note }
+        if let index = titles.firstIndex(of: title) {
+            throw CLICommandError(
+                code: "title-taken", message: "There is a note with this title.",
+                details: TakenTitle(noteID: "\(index + 1)")
+            )
+        }
+        titles.append(title)
+        let note = ListNotes.Note(id: "\(titles.count)", title: title)
+        added[requestID] = note
+        return note
+    }
 
     func list(limit: Int) throws -> [ListNotes.Note] {
         guard limit > 0 else {
@@ -63,6 +96,31 @@ final class NoteExporter {
     }
 
     var pause: () async -> Void = {}
+}
+
+/// Exports that go on without a tool. One that was interrupted by a crash is marked as such.
+actor ExportJournal {
+    private(set) var isReady = false
+    func closeUnfinishedEntries() { isReady = true }
+}
+
+private func startPrepared(_ server: CLIServer, journal: ExportJournal) throws {
+    try server.start(preparing: {
+        // Until now another copy of the app may have been writing to it.
+        await journal.closeUnfinishedEntries()
+    })
+}
+
+/// The export belongs to the app. It ends when somebody asks it to, not when a tool goes away.
+private func follow(
+    _ export: Task<ExportNotes.Output, Never>, context: CLIContext<ExportNotes>
+) async -> ExportNotes.Output {
+    await withTaskCancellationHandler {
+        // Waits for the end also when this task is cancelled.
+        await export.value
+    } onCancel: {
+        if context.isToolWaiting { export.cancel() }
+    }
 }
 
 private func register(on server: CLIServer, notes: NoteLibrary, exporter: NoteExporter) throws {
@@ -99,6 +157,34 @@ private func export(
     // The first Ctrl-C asks the app to stop. Its answer is still worth waiting for.
     interrupts.onFirstInterrupt { call.requestCancellation() }
     return try await call.value()
+}
+
+private func add(_ client: CLIClient, title: String) async throws(CLIError) -> ListNotes.Note {
+    let requestID = UUID()
+    do {
+        return try await client.send(AddNote.self, input: .init(title: title), requestID: requestID)
+    } catch where error.outcome == .unknown {
+        // The app knows this id if it did the work.
+        return try await client.send(AddNote.self, input: .init(title: title), requestID: requestID)
+    }
+}
+
+/// The tool's own words.
+private func explanation(of error: CLIError) -> String {
+    switch error.code {
+    case "title-taken":
+        if let taken = error.details(as: TakenTitle.self) { return "Note \(taken.noteID) has this title." }
+    case "app-version-mismatch":
+        let tool = CLIVersion.ofRunningTool()?.description ?? "unknown"
+        let app = error.app?.version?.description ?? "unknown"
+        return "This tool is \(tool), the running app is \(app). Quit the app and try again."
+    case "different-app-copy":
+        if case .differentAppInstance(let path)? = error.underlyingError as? TransportError {
+            return "Quit the copy of the app at \(path) and try again."
+        }
+    default: break
+    }
+    return error.message
 }
 
 /// Stands for the tool's own signal handling.
@@ -193,6 +279,91 @@ struct GettingStartedTests {
         let output = try await export(rig.client(), terminal: Recorder(), interrupts: interrupts)
         #expect(output.exported == 1)
         #expect(!output.isComplete)
+    }
+
+    @Test func whatWasAddedIsNotAddedTwice() async throws {
+        let rig = try Rig()
+        let server = rig.server()
+        let notes = NoteLibrary()
+        try server.handle(AddNote.self) { input, context in
+            try await notes.add(title: input.title, requestID: context.requestID)
+        }
+        try await rig.start(server)
+        defer { server.stop() }
+        let client = rig.client()
+        #expect(try await add(client, title: "Buy milk").id == "4")
+        let id = UUID()
+        for _ in 1...2 {
+            #expect(try await client.send(AddNote.self, input: .init(title: "Buy bread"), requestID: id).id == "5")
+        }
+        #expect(await notes.count == 5)
+
+        let error = await #expect(throws: CLIError.self) { try await add(client, title: "Buy milk") }
+        #expect(error.map(explanation) == "Note 4 has this title.")
+    }
+
+    @Test func theToolFindsItsOwnWords() async throws {
+        let rig = try Rig()
+        let server = rig.server(version: CLIVersion(version: "1.2", build: "41"))
+        try await rig.start(server)
+        let old = await #expect(throws: CLIError.self) { try await list(rig.client()) }
+        #expect(old.map(explanation)?.contains("the running app is 1.2 (41)") == true)
+        server.stop()
+
+        let copy = CLIError(TransportError.differentAppInstance("/Elsewhere/Notes.app"), isRequestSent: false)
+        #expect(explanation(of: copy).contains("/Elsewhere/Notes.app"))
+    }
+
+    @Test func theStatusIsThereWhenTheServiceIsOff() async throws {
+        let rig = try Rig()
+        let server = rig.server()
+        let notes = NoteLibrary()
+        try server.handle(ShowStatus.self) { [weak server] _, _ in
+            await ShowStatus.Output(isOn: server?.isEnabled ?? false, noteCount: notes.count)
+        }
+        let journal = ExportJournal()
+        try startPrepared(server, journal: journal)
+        defer { server.stop() }
+        #expect(try await eventually { rig.isServing })
+        #expect(await journal.isReady)
+        server.isEnabled = false
+        let status = try await rig.client().send(ShowStatus.self, input: .init())
+        #expect(!status.isOn)
+        #expect(status.noteCount == 3)
+    }
+
+    @Test func anExportOfTheAppOutlivesItsTool() async throws {
+        let rig = try Rig()
+        let server = rig.server()
+        let exports = Recorder<Task<ExportNotes.Output, Never>>()
+        try server.handle(ExportNotes.self) { _, context in
+            let export = Task {
+                await untilCancelled()
+                return ExportNotes.Output(exported: 1, isComplete: false)
+            }
+            exports.append(export)
+            return await follow(export, context: context)
+        }
+        try await rig.start(server)
+        defer { server.stop() }
+
+        let left = try await rig.client().start(ExportNotes.self, input: .init(folder: "/tmp"))
+        #expect(try await eventually { exports.count == 1 })
+        let waiting = Task { try? await left.value() }
+        waiting.cancel()
+        _ = await waiting.value
+        #expect(try await eventually {
+            rig.events.values.contains { if case .service(.connectionEnded(.handler, _)) = $0 { true } else { false } }
+        })
+        // It still runs, and the app counts as needed.
+        #expect(exports.values.first?.isCancelled == false)
+        #expect(server.activity.openConnections == 1)
+        exports.values.first?.cancel()
+
+        let asked = try await rig.client().start(ExportNotes.self, input: .init(folder: "/tmp"))
+        #expect(try await eventually { exports.count == 2 })
+        asked.requestCancellation()
+        #expect(try await asked.value().exported == 1)
     }
 
     @Test func aProtocolOfItsOwnNeedsTheSameSignature() async {

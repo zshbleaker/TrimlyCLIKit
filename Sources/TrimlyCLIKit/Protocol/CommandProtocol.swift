@@ -2,7 +2,7 @@
 //  CommandProtocol.swift
 //  TrimlyCLIKit
 //
-//  The messages of the library's own protocol, version 1.0:
+//  The messages of the library's own protocol, version 1.1:
 //
 //      tool → app   handshake   service, protocol, client
 //      app → tool   handshake   service, protocol, instance, state, commands, app
@@ -21,6 +21,8 @@
 //  tool must be able to fail on in a sensible way. The library's own version has
 //  nothing to do with either number.
 //
+//      1.1   `error.details`; a tool may ask an app that is `disabled`
+//
 //  So that two majors can still tell each other what is wrong, these keep their
 //  form in every version: `type`, `service` and `protocol` of a handshake, and the
 //  whole `error` message.
@@ -31,7 +33,7 @@ import Foundation
 enum CommandProtocol {
     /// Tells this protocol from another one on the same socket.
     static let service = "TrimlyCLIKit"
-    static let version = ProtocolVersion(major: 1, minor: 0)
+    static let version = ProtocolVersion(major: 1, minor: 1)
 }
 
 struct ProtocolVersion: Codable, Equatable, Sendable {
@@ -90,6 +92,9 @@ struct AppHandshake: Codable, Equatable, Sendable {
         static let ready = "ready"
         /// Not sent by this version, which only serves an app that is ready.
         static let starting = "starting"
+        /// Every request is refused, except those of a command that is declared to be
+        /// answered all the same. The app decides that when it is asked. An app of version
+        /// 1.0 refuses them all.
         static let disabled = "disabled"
     }
 
@@ -138,6 +143,8 @@ struct ErrorMessage: Codable, Equatable {
     var error: ErrorBody
 }
 
+/// `details` is only written here. Which type it has is known where the error is looked
+/// at, and that reads it from the bytes of the whole message.
 struct ErrorBody: Codable, Equatable, Sendable {
     enum Source {
         /// The command's own error. The code is the app's.
@@ -150,19 +157,74 @@ struct ErrorBody: Codable, Equatable, Sendable {
     var code: String
     var message: String
     var recovery: String?
+    /// Since 1.1, and nil in a message that was read.
+    var details: ErrorDetails?
 
     init(_ error: CLICommandError) {
         source = Source.command
         code = error.code
         message = error.message
         recovery = error.recovery
+        details = error.details
     }
 
-    init(_ code: ServiceCode, _ message: String) {
+    init(_ code: ServiceCode, _ message: String, details: ErrorDetails? = nil) {
         source = Source.service
         self.code = code.rawValue
         self.message = message
+        self.details = details
     }
+
+    private enum CodingKeys: CodingKey {
+        case source, code, message, recovery, details
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        source = try container.decode(String.self, forKey: .source)
+        code = try container.decode(String.self, forKey: .code)
+        message = try container.decode(String.self, forKey: .message)
+        recovery = try container.decodeIfPresent(String.self, forKey: .recovery)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(source, forKey: .source)
+        try container.encode(code, forKey: .code)
+        try container.encode(message, forKey: .message)
+        try container.encodeIfPresent(recovery, forKey: .recovery)
+        try container.encodeIfPresent(details, forKey: .details)
+    }
+}
+
+/// A value of any type, on its way into an error message.
+struct ErrorDetails: Encodable, Equatable, Sendable {
+    let value: any Encodable & Sendable
+
+    func encode(to encoder: any Encoder) throws {
+        // Not `value.encode(to:)`, which would go past what `MessageJSON` does to a date.
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
+
+    /// Whether a tool would get the same.
+    static func == (left: ErrorDetails, right: ErrorDetails) -> Bool {
+        (try? MessageJSON.encode(left)) == (try? MessageJSON.encode(right))
+    }
+}
+
+/// An error message, for its details alone.
+struct DetailsMessage<Details: Decodable>: Decodable {
+    struct Body: Decodable {
+        var details: Details
+    }
+    var error: Body
+}
+
+/// The details of ``ServiceCode/outputTooLarge``, which are promised at `CLIError.code`.
+struct OutputSize: Encodable, Sendable {
+    var bytes: Int
+    var limit: Int
 }
 
 /// The errors the library reports from the app's side.

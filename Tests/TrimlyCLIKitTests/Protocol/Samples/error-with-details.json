@@ -1,0 +1,1 @@
+{"error":{"code":"ambiguous-title","details":{"candidates":["n1","n7"]},"message":"Two notes have this title.","recovery":"Name one by its id.","source":"command"},"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","type":"error"}

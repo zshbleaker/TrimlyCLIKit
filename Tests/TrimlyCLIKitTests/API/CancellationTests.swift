@@ -116,6 +116,33 @@ struct CancellationTests {
         #expect(try await eventually { server.activity.openConnections == 0 })
     }
 
+    /// The task is cancelled either way. What to do about it can depend on the reason.
+    @Test func aHandlerCanTellARequestToStopFromAToolThatIsGone() async throws {
+        let waiting = Recorder<Bool>()
+        let begun = Recorder<Void>()
+        let server = try await serve { context in
+            #expect(context.isToolWaiting)
+            begun.append(())
+            await untilCancelled()
+            waiting.append(context.isToolWaiting)
+            return "stopped"
+        }
+        defer { server.stop() }
+        let asked = try await rig.client().start(Work.self, input: .init())
+        #expect(try await eventually { begun.count == 1 })
+        asked.requestCancellation()
+        #expect(try await asked.value() == "stopped")
+        #expect(waiting.values == [true])
+
+        let left = try await rig.client().start(Work.self, input: .init())
+        #expect(try await eventually { begun.count == 2 })
+        let task = Task { await verdict(of: left) }
+        task.cancel()
+        _ = await task.value
+        #expect(try await eventually { waiting.count == 2 })
+        #expect(waiting.values == [true, false])
+    }
+
     @Test func givingUpWhileTheAppStartsRunsNothing() async throws {
         let opened = Gate()
         let client = rig.client(

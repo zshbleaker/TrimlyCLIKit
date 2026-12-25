@@ -40,4 +40,16 @@ public protocol CLICommand: SendableMetatype {
     /// One or more parts with a dot between them, each of ASCII letters, digits, hyphens
     /// and underscores, 100 bytes in all.
     static var name: String { get }
+
+    /// Whether the app answers this command also while ``CLIServer/isEnabled`` is false. No,
+    /// unless declared.
+    ///
+    /// For a command that says how things stand, so that a tool can explain why the others do
+    /// not work. Give it nothing that the switch is meant to keep from a tool.
+    static var isAnsweredWhileDisabled: Bool { get }
+}
+
+extension CLICommand {
+    /// False.
+    public static var isAnsweredWhileDisabled: Bool { false }
 }

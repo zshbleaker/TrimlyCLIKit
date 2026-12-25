@@ -1,0 +1,1 @@
+{"error":{"code":"output-too-large","details":{"bytes":2097152,"limit":1048576},"message":"The command's output is too large to send (2097152 bytes; the limit is 1048576).","source":"service"},"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","type":"error"}

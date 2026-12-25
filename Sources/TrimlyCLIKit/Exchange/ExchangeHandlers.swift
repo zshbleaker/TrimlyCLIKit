@@ -75,6 +75,9 @@ public struct RequestContext<Progress: Sendable>: Sendable {
     /// answered with ``CancelDisposition/cancelHandler``. The same as
     /// `Task.isCancelled` in the handler's task, for code outside of it.
     public var isCancelled: Bool { ending.isCancelled }
+
+    /// False once the tool has gone away, or the handler has returned.
+    var isToolWaiting: Bool { !ending.isOver }
 }
 
 /// Who ended a request first: its handler, or the tool by going away. Only a

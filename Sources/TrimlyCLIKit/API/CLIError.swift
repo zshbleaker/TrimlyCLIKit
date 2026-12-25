@@ -63,6 +63,9 @@ public struct CLIError: Error, Sendable {
     /// - `service-disabled`: see ``CLIServer/isEnabled``
     /// - `command-failed`: the app gives no reason
     ///
+    /// `output-too-large` has ``details(as:)``, an object with the integers `bytes` and
+    /// `limit`, unless the app was built with version 1.0 of the library.
+    ///
     /// The others:
     /// - configuration: `invalid-configuration`, `invalid-command-name`,
     ///   `missing-tool-version`, `tool-not-in-app`, `app-group-unavailable`,
@@ -90,13 +93,33 @@ public struct CLIError: Error, Sendable {
     public let recovery: String?
     /// Whether the app has carried out the command. Ask this before trying again.
     public let outcome: Outcome
-    /// The error of a lower layer that led to this one, for diagnosis. It can contain paths and
-    /// details of a signature.
+    /// The error of a lower layer that led to this one, for diagnosis, and for a tool that
+    /// words its own messages: an ``EndpointError``, a ``LaunchError``, a ``TransportError`` or an
+    /// ``ExchangeError`` with the values that ``message`` only names in English. It can contain
+    /// paths and details of a signature.
+    ///
+    /// These always have the same one:
+    /// - `different-app-copy`: ``TransportError/differentAppInstance(_:)``, with the path of the
+    ///   copy that answered
+    /// - `protocol-version-mismatch`, when the tool noticed it:
+    ///   ``ExchangeError/protocolMismatch(peerMajor:expected:)``
+    /// - `input-too-large`: ``ExchangeError/requestTooLarge(bytes:limit:)``
     public let underlyingError: (any Error)?
+    /// What the app that answered said about itself, for an error that came after that: which
+    /// version it is when that is the trouble, and where it is.
+    ///
+    /// Nil when no app answered, when it was still starting, and when one of the two turned the
+    /// other away before the app could say so. Another copy of the app mostly is, by its
+    /// signature; its path is in ``underlyingError``. Compare the version with
+    /// ``CLIVersion/ofRunningTool()``.
+    public private(set) var app: CLIAppInfo?
+    /// The whole message, when the app sent this error. Its details are read when somebody
+    /// knows their type.
+    private let appMessage: Data?
 
     init(
         _ stage: Stage, _ code: String, _ message: String, recovery: String? = nil,
-        outcome: Outcome = .notRun, underlying: (any Error)? = nil
+        outcome: Outcome = .notRun, underlying: (any Error)? = nil, app: CLIAppInfo? = nil, appMessage: Data? = nil
     ) {
         self.stage = stage
         self.code = code
@@ -104,6 +127,22 @@ public struct CLIError: Error, Sendable {
         self.recovery = recovery
         self.outcome = outcome
         underlyingError = underlying
+        self.app = app
+        self.appMessage = appMessage
+    }
+
+    /// What the app sent along with its error, see
+    /// ``CLICommandError/init(code:message:recovery:details:)``. Nil when there is nothing, or
+    /// it does not have the form of a `Details`.
+    public func details<Details: Decodable>(as type: Details.Type) -> Details? {
+        appMessage.flatMap { try? MessageJSON.decode(DetailsMessage<Details>.self, from: $0) }?.error.details
+    }
+
+    /// This error, from an exchange with `app`.
+    func answered(by app: CLIAppInfo) -> CLIError {
+        var error = self
+        error.app = app
+        return error
     }
 }
 

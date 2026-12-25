@@ -43,7 +43,9 @@ extension CLIError {
     private init(_ failure: CommandFailure) {
         let body = failure.body
         guard body.source != ErrorBody.Source.command else {
-            self.init(.remote, body.code, body.message, recovery: body.recovery, outcome: .ended)
+            self.init(
+                .remote, body.code, body.message, recovery: body.recovery, outcome: .ended, appMessage: failure.payload
+            )
             return
         }
         let (stage, outcome): (Stage, Outcome) = switch ServiceCode(rawValue: body.code) {
@@ -57,7 +59,9 @@ extension CLIError {
         // From a newer app.
         case nil: (.protocol, failure.isForRequest ? .unknown : .notRun)
         }
-        self.init(stage, body.code, body.message, recovery: body.recovery, outcome: outcome)
+        self.init(
+            stage, body.code, body.message, recovery: body.recovery, outcome: outcome, appMessage: failure.payload
+        )
     }
 
     static func unreadableOutput(_ error: any Error) -> CLIError {
@@ -77,17 +81,11 @@ extension CLIError {
         "The command-line tool has no version and build number in its executable."
     )
 
-    static func versionMismatch(app: CLIVersion?, tool: CLIVersion?) -> CLIError {
+    static func versionMismatch(app: CLIAppInfo, tool: CLIVersion?) -> CLIError {
         func text(_ version: CLIVersion?) -> String { version?.description ?? "of unknown version" }
         return CLIError(
             .identity, "app-version-mismatch",
-            "The running app is \(text(app)); the command-line tool is \(text(tool))."
-        )
-    }
-
-    static func differentCopy(_ error: TransportError?) -> CLIError {
-        CLIError(
-            .identity, "different-app-copy", "Another copy of the app is running.", underlying: error
+            "The running app is \(text(app.version)); the command-line tool is \(text(tool)).", app: app
         )
     }
 
@@ -95,10 +93,12 @@ extension CLIError {
         .remote, ServiceCode.serviceDisabled.rawValue, "The app's command-line service is switched off."
     )
 
-    static func protocolMismatch(appMajor: Int) -> CLIError {
-        CLIError(
+    static func protocolMismatch(appMajor: Int, app: CLIAppInfo? = nil) -> CLIError {
+        let own = CommandProtocol.version.major
+        return CLIError(
             .protocol, ServiceCode.protocolMismatch.rawValue,
-            "The app speaks version \(appMajor) of the protocol; the command-line tool speaks version \(CommandProtocol.version.major)."
+            "The app speaks version \(appMajor) of the protocol; the command-line tool speaks version \(own).",
+            underlying: ExchangeError.protocolMismatch(peerMajor: appMajor, expected: own), app: app
         )
     }
 
@@ -150,7 +150,7 @@ extension CLIError {
                 outcome: outcome, underlying: error
             )
         case .differentAppInstance:
-            self = .differentCopy(error)
+            self.init(.identity, "different-app-copy", "Another copy of the app is running.", underlying: error)
         case .timeout:
             self.init(.transport, "timeout", "The app did not answer in time.", outcome: outcome, underlying: error)
         case .disconnected:

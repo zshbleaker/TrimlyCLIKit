@@ -15,14 +15,16 @@ private let requestID = UUID(uuidString: "6F9619FF-8B86-D011-B42D-00C04FC964FF")
 private let instance = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
 private let version = CLIVersion(version: "1.2", build: "42")
 
+/// The bytes of a message as it was recorded.
+func sample(_ name: String) throws -> Data {
+    let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Samples"))
+    var data = try Data(contentsOf: url)
+    #expect(data.popLast() == UInt8(ascii: "\n"))
+    return data
+}
+
 @Suite("Protocol samples")
 struct SampleTests {
-    private func sample(_ name: String) throws -> Data {
-        let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Samples"))
-        var data = try Data(contentsOf: url)
-        #expect(data.popLast() == UInt8(ascii: "\n"))
-        return data
-    }
 
     /// `message` is written as the sample, and the sample is read as something that is
     /// written like `message`.
@@ -39,14 +41,25 @@ struct SampleTests {
     }
 
     @Test func handshakes() throws {
-        try check(ToolHandshake(client: Program(version)), "tool-handshake")
         let path = "/Applications/Notes.app"
+        try check(ToolHandshake(client: Program(version)), "tool-handshake-1-1")
         try check(AppHandshake(
             instance: instance, state: AppHandshake.State.ready, commands: ["notes.export", "notes.list"],
             app: Program(version, path: path)
+        ), "app-handshake-1-1")
+    }
+
+    @Test func handshakesOfTheFirstVersion() throws {
+        let first = ProtocolVersion(major: 1, minor: 0)
+        try check(ToolHandshake(protocol: first, client: Program(version)), "tool-handshake")
+        let path = "/Applications/Notes.app"
+        try check(AppHandshake(
+            protocol: first, instance: instance, state: AppHandshake.State.ready,
+            commands: ["notes.export", "notes.list"], app: Program(version, path: path)
         ), "app-handshake-ready")
         try check(AppHandshake(
-            instance: instance, state: AppHandshake.State.disabled, commands: [], app: Program(nil, path: path)
+            protocol: first, instance: instance, state: AppHandshake.State.disabled, commands: [],
+            app: Program(nil, path: path)
         ), "app-handshake-disabled")
     }
 
@@ -71,6 +84,17 @@ struct SampleTests {
             return
         }
         try check(ErrorMessage(id: nil, error: body), "error-of-service")
+    }
+
+    /// Only written here: what the details are is known to the command and not to the message.
+    @Test func errorsWithDetails() throws {
+        let error = CLICommandError(
+            code: "ambiguous-title", message: "Two notes have this title.", recovery: "Name one by its id.",
+            details: ["candidates": ["n1", "n7"]]
+        )
+        #expect(try MessageJSON.encode(ErrorMessage(id: requestID, error: ErrorBody(error))) == sample("error-with-details"))
+        let reply = CommandCodec().oversizedReply(for: requestID, bytes: 2_097_152, limit: 1_048_576)
+        #expect(try CommandCodec().encode(reply: reply) == sample("error-output-too-large"))
     }
 
     struct Values: Codable {

@@ -58,7 +58,7 @@ Both must list the same `<Team ID>.<suffix>`.
 | `missing-team` | Unsigned or ad hoc. |
 | `unexpected-app` | The app around the tool has another bundle identifier than the configuration says. |
 | `app-rejected`, `tool-rejected` | The other side's signing identifier or team is not the expected one, or another program used its end of the socket. For `app-rejected` also: an update replaced the files of the app while it ran. Quit it. |
-| `different-app-copy` | A copy of the app somewhere else serves the endpoint, or an update moved the running app aside. |
+| `different-app-copy` | A copy of the app somewhere else serves the endpoint, or an update moved the running app aside. The ``CLIError/underlyingError`` has its path. |
 
 ```sh
 codesign -dv "$APP" 2>&1 | grep -E 'Identifier|TeamIdentifier|flags'
@@ -94,7 +94,7 @@ reads another app's container.
 ## Version
 
 `app-version-mismatch` means that the app and the tool inside it carry different
-numbers. An update under a running app shows up earlier, as `different-app-copy` or
+numbers. The app's are in ``CLIError/app``. An update under a running app shows up earlier, as `different-app-copy` or
 `app-rejected`. Compare the two:
 
 ```sh
@@ -113,7 +113,7 @@ built from different protocols.
 
 | Code | Cause |
 |---|---|
-| `service-disabled` | ``CLIServer/isEnabled`` is false. |
+| `service-disabled` | ``CLIServer/isEnabled`` is false, and the command is not ``CLICommand/isAnsweredWhileDisabled``. |
 | `unknown-command` | No handler is registered for the name. ``CLIClient/appInfo()`` lists what there is. |
 | `invalid-input`, `unreadable-output` | App and tool declare the command's types differently. |
 | `command-failed` | The handler threw something that is not a ``CLICommandError``. The app's `commandFailed` event has it. |
@@ -121,7 +121,10 @@ built from different protocols.
 | `too-many-connections` | 16 commands are running. |
 | `timeout` | The app was silent for longer than `replyTimeout`. Report progress or allow more. |
 
-Any other code with the stage `remote` is the app's own.
+Any other code with the stage `remote` is the app's own. If its details do not
+arrive (``CLIError/details(as:)`` is nil), they were too large or could not be
+encoded, which the app's `commandFailed` event says, or the two sides declare
+another type.
 
 With `disconnected` or `timeout` after the request was sent, check
 ``CLIError/outcome`` before trying again.

@@ -150,6 +150,33 @@ Keep the server as long as the app runs: it stops when it is released. Call
 ``CLIServer/stop()`` when the app quits. ``CLIServer/isEnabled`` is for a switch in
 the app's settings.
 
+Only one copy of the app serves at a time. What only that copy may touch, such as a
+journal of unfinished work, is taken up in ``CLIServer/start(preparing:)``. It runs
+when this copy gets to serve, before the first command. That can be at once, or
+hours later when another copy has quit:
+
+```swift
+try server.start(preparing: {
+    // Until now another copy of the app may have been writing to it.
+    await journal.closeUnfinishedEntries()
+})
+```
+
+If it throws, the app does not serve, reports a
+``ServerEvent/cannotServe(_:)`` and tries again after a while.
+
+While the service is switched off, every command is refused with
+`service-disabled`. A command that tells how things stand can be an exception:
+
+```swift
+struct ShowStatus: CLICommand {
+    static let name = "notes.status"
+    static let isAnsweredWhileDisabled = true
+    struct Input: Codable, Sendable {}
+    struct Output: Codable, Sendable { let isOn: Bool, noteCount: Int }
+}
+```
+
 Every command is open to whoever may run the tool. Check in the handler what the
 app allows, and register commands that change something only if you mean to.
 
@@ -160,6 +187,51 @@ throw CLICommandError(
     code: "invalid-limit", message: "The limit must be at least 1.", recovery: "Leave it out to see all notes."
 )
 ```
+
+An error can carry a value beside its texts, for scripts and for the tool's own
+logic. Declare its type next to the command:
+
+```swift
+/// Goes with the code `title-taken`.
+struct TakenTitle: Codable, Sendable { let noteID: String }
+```
+
+```swift
+throw CLICommandError(
+    code: "title-taken", message: "There is a note with this title.",
+    details: TakenTitle(noteID: "\(index + 1)")
+)
+```
+
+## Errors in the tool's own words
+
+The messages of the library are in English and name no product. A tool that writes
+its own decides by ``CLIError/stage`` and ``CLIError/code``, and finds the values
+for its sentence in the error:
+
+```swift
+switch error.code {
+case "title-taken":
+    if let taken = error.details(as: TakenTitle.self) { return "Note \(taken.noteID) has this title." }
+case "app-version-mismatch":
+    let tool = CLIVersion.ofRunningTool()?.description ?? "unknown"
+    let app = error.app?.version?.description ?? "unknown"
+    return "This tool is \(tool), the running app is \(app). Quit the app and try again."
+case "different-app-copy":
+    if case .differentAppInstance(let path)? = error.underlyingError as? TransportError {
+        return "Quit the copy of the app at \(path) and try again."
+    }
+default: break
+}
+```
+
+- ``CLIError/details(as:)``: what the app put into its ``CLICommandError``. For
+  `output-too-large` it is the library's, an object with `bytes` and `limit`.
+- ``CLIError/app``: what the app said about itself, in every error that came after
+  it answered.
+- ``CLIError/underlyingError``: a ``LaunchError`` with the time that ran out, a
+  ``TransportError`` with the path of the other copy or the number of a system
+  error, an ``ExchangeError`` or an ``EndpointError``.
 
 ## A long command
 
@@ -188,16 +260,65 @@ interrupts.onFirstInterrupt { call.requestCancellation() }
 return try await call.value()
 ```
 
+The handler's task is cancelled in two cases, and what it returns is only sent in
+the first: the tool asked it to stop and waits, or the tool is gone. If the work
+belongs to the app and is to go on without a tool, ask
+``CLIContext/isToolWaiting`` which one it is:
+
+```swift
+await withTaskCancellationHandler {
+    // Waits for the end also when this task is cancelled.
+    await export.value
+} onCancel: {
+    if context.isToolWaiting { export.cancel() }
+}
+```
+
+`export` is a `Task` of the app that cannot fail; waiting for the value of one goes
+on when the waiting task is cancelled. Until the handler returns, the connection
+counts in ``CLIServer/activity``, so an app that quits when it is idle stays.
+
+A tool that waits for work without reports has to allow for the silence with
+`replyTimeout`, which is set for each command.
+
 A sandboxed app may not be allowed to open a path the tool names. Passing a path
 grants no access.
+
+## A command that is safe to repeat
+
+When the connection is lost after a command was sent, nobody knows whether it was
+carried out (``CLIError/Outcome/unknown``). A tool can choose the id of its request
+and send the same one again:
+
+```swift
+let requestID = UUID()
+do {
+    return try await client.send(AddNote.self, input: .init(title: title), requestID: requestID)
+} catch where error.outcome == .unknown {
+    // The app knows this id if it did the work.
+    return try await client.send(AddNote.self, input: .init(title: title), requestID: requestID)
+}
+```
+
+The library runs the handler for every request it gets. Recognizing the id is the
+handler's part, which has it as ``CLIContext/requestID``:
+
+```swift
+// Asked again, because the tool did not hear the answer.
+if let note = added[requestID] { return note }
+```
+
+If a person or a script can choose the id, compare the input as well: the same id
+may come with another one.
 
 ## The version
 
 By default a tool only works with an app of the same `CFBundleShortVersionString`
 and `CFBundleVersion` (``CLIVersionPolicy/sameBuild``). The library reads the
 tool's from the `__TEXT,__info_plist` section of its executable. A tool that
-prints its own version should read it from there too: `Bundle.main` finds no
-`Info.plist` when the tool was started through a symbolic link.
+prints its own version gets the same one from ``CLIVersion/ofRunningTool()``:
+`Bundle.main` finds no `Info.plist` when the tool was started through a symbolic
+link.
 
 After an update the old app can still be running. The tool refuses it until it has
 quit, mostly with `different-app-copy` or `app-rejected`: the files of the running

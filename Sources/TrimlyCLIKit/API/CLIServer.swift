@@ -48,7 +48,7 @@ public final class CLIServer: Sendable {
         self.registry = registry
         service = Service(
             host: host, codec: CommandCodec(), check: check, onEvent: { onEvent(.service($0)) },
-            makeHandlers: { [appPath = host.appPath] in registry.handlers(appPath: appPath) }
+            makeHandlers: { [appPath = host.appPath] in try await registry.handlers(appPath: appPath) }
         )
     }
 
@@ -81,8 +81,26 @@ public final class CLIServer: Sendable {
     ///
     /// - Throws: the ``PreparedHost/unavailabilityReason`` of an app that can never serve.
     public func start() throws {
+        try start(preparing: {})
+    }
+
+    /// Begins to serve like ``start()``, and runs `prepare` first whenever this copy of the app
+    /// gets to serve. No command is accepted before it has returned.
+    ///
+    /// This is the place to take up what only one copy may use at a time: to read a journal of
+    /// unfinished work, or to clean up after a run that crashed. Another copy of the app may be
+    /// in the middle of that very work until this one has the endpoint, which can be long after
+    /// the start.
+    ///
+    /// If `prepare` throws, that is a failure to open the endpoint: it is reported as an event,
+    /// the endpoint is given back and everything is tried again after a while. It is also run
+    /// again when it succeeded and the endpoint could not be opened after it. So it must be
+    /// able to run more than once, but never does after this copy has begun to serve.
+    ///
+    /// - Throws: the ``PreparedHost/unavailabilityReason`` of an app that can never serve.
+    public func start(preparing prepare: @escaping @Sendable () async throws -> Void) throws {
         if let reason = host.unavailabilityReason { throw reason }
-        registry.freeze()
+        registry.freeze(preparing: prepare)
         service.start()
     }
 
@@ -94,7 +112,8 @@ public final class CLIServer: Sendable {
 
     /// Whether commands are answered, true at first. Can change at any time and counts for the
     /// next command; the ones that are running are not affected. While it is false the tool
-    /// gets the error `service-disabled`, and ``CLIClient/appInfo()`` still works.
+    /// gets the error `service-disabled`. ``CLIClient/appInfo()`` still works, and so does a
+    /// command that declares ``CLICommand/isAnsweredWhileDisabled``.
     ///
     /// This is for a switch in the app's settings. The app goes on to listen, so that its
     /// tool can say what is wrong.
@@ -146,7 +165,9 @@ public enum CLIServerEvent: Sendable {
     /// Something about the endpoint or a connection.
     case service(ServerEvent)
     /// A command failed with an error that the tool is not told: the handler threw something
-    /// other than a ``CLICommandError``, or the input or the output did not fit the command.
+    /// other than a ``CLICommandError``, or the input or the output did not fit the command. Or
+    /// it threw a ``CLICommandError`` whose details could not be sent, and the tool got that
+    /// without them.
     /// The error may describe what the command was working on, so think before you write it to
     /// a log that others can read.
     case commandFailed(name: String, request: UUID, any Error)

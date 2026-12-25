@@ -214,6 +214,110 @@ struct CLIServerTests {
         #expect(try await client.send(Work.self, input: .init()) == "done")
     }
 
+    /// Says how things stand, whatever they are.
+    private struct Status: CLICommand {
+        static let name = "test.status"
+        static let isAnsweredWhileDisabled = true
+        typealias Input = String
+        typealias Output = String
+    }
+
+    /// The same command in a tool that does not know that it is an exception.
+    private struct PlainStatus: CLICommand {
+        static let name = Status.name
+        typealias Input = String
+        typealias Output = String
+    }
+
+    /// The other way round: only the tool takes it for one.
+    private struct EagerEcho: CLICommand {
+        static let name = Echo.name
+        static let isAnsweredWhileDisabled = true
+        typealias Input = String
+        typealias Output = String
+    }
+
+    @Test func aCommandCanBeAnsweredWhileTheOthersAreNot() async throws {
+        #expect(!Echo.isAnsweredWhileDisabled)
+        let server = rig.server()
+        try server.handle(Echo.self) { input, _ in input }
+        try server.handle(Status.self) { [weak server] _, _ in server?.isEnabled == true ? "on" : "off" }
+        try await rig.start(server)
+        defer { server.stop() }
+        let client = rig.client()
+        #expect(try await client.send(Status.self, input: "") == "on")
+
+        server.isEnabled = false
+        #expect(try await client.send(Status.self, input: "") == "off")
+        let expected = Verdict(.remote, "service-disabled", .notRun)
+        // The tool refuses by itself, or the app does.
+        let plain = await verdict { () async throws(CLIError) in try await client.send(Echo.self, input: "") }
+        #expect(plain == expected)
+        let eager = await verdict { () async throws(CLIError) in try await client.send(EagerEcho.self, input: "") }
+        #expect(eager == expected)
+        let unaware = await verdict { () async throws(CLIError) in try await client.send(PlainStatus.self, input: "") }
+        #expect(unaware == expected)
+    }
+
+    // MARK: Preparing
+
+    @Test func whatIsPreparedIsThereForTheFirstCommand() async throws {
+        let server = rig.server()
+        let steps = Recorder<String>()
+        try server.handle(Echo.self) { input, _ in
+            steps.append("command")
+            return input
+        }
+        let begun = Gate(), finish = Gate()
+        let fixture = rig.fixture
+        try server.start {
+            #expect(!fixture.isOwnerLockFree)
+            begun.open()
+            await finish.wait()
+            steps.append("prepared")
+        }
+        defer { server.stop() }
+        // Neither counts any more.
+        try server.start { steps.append("second start") }
+        try server.start()
+
+        await begun.wait()
+        let early = await verdict { () async throws(CLIError) in try await rig.client().send(Echo.self, input: "") }
+        #expect(early == Verdict(.launch, "app-not-running", .notRun))
+        finish.open()
+        #expect(try await eventually { rig.isServing })
+        _ = try await rig.client().send(Echo.self, input: "")
+        #expect(steps.values == ["prepared", "command"])
+    }
+
+    /// It may be using what this one would take up.
+    @Test func nothingIsPreparedWhileAnotherCopyServes() async throws {
+        let first = rig.host()
+        let prepared = Recorder<Void>()
+        let second = rig.server(rig.host())
+        try second.start { prepared.append(()) }
+        defer { second.stop() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(prepared.count == 0)
+        first.takeOwnerLock()?.release()
+        #expect(try await eventually { prepared.count == 1 })
+    }
+
+    /// Reported as an event, with the endpoint given back. `EndpointOwnerTests` has the retries.
+    @Test func aFailureToPrepareIsAFailureToServe() async throws {
+        let server = rig.server()
+        try server.start { throw Trouble(text: "not now") }
+        defer { server.stop() }
+        #expect(try await eventually { rig.events.count == 1 })
+        guard case .service(.cannotServe(let error))? = rig.events.values.first else {
+            Issue.record("\(rig.events.values)")
+            return
+        }
+        #expect(error as? Trouble == Trouble(text: "not now"))
+        #expect(!rig.fixture.hasSocketFile)
+        #expect(rig.fixture.isOwnerLockFree)
+    }
+
     // MARK: Activity
 
     @Test func theAppCanTellWhetherItIsNeeded() async throws {
@@ -232,6 +336,31 @@ struct CLIServerTests {
         finish.open()
         _ = try await call.value()
         #expect(try await eventually { server.activity.openConnections == 0 })
+    }
+
+    /// The library runs what it is asked to. That it was asked before is for the handler to see.
+    @Test func theToolCanChooseTheIdOfItsRequest() async throws {
+        let server = rig.server()
+        let seen = Recorder<UUID>()
+        try server.handle(Work.self) { _, context in
+            seen.append(context.requestID)
+            context.report("half")
+            return "done"
+        }
+        try await rig.start(server)
+        defer { server.stop() }
+        let client = rig.client()
+        let id = UUID()
+        #expect(try await client.send(Work.self, input: .init(), requestID: id) == "done")
+        let reports = Recorder<String>()
+        let call = try await client.start(Work.self, input: .init(), requestID: id) { reports.append($0) }
+        #expect(try await call.value() == "done")
+        #expect(reports.values == ["half"])
+        #expect(seen.values == [id, id])
+        // Otherwise every request has one of its own.
+        _ = try await client.send(Work.self, input: .init())
+        _ = try await client.send(Work.self, input: .init())
+        #expect(Set(seen.values).count == 3)
     }
 
     /// The names in events are for a log, and so is the id: the handler sees the same one.

@@ -64,6 +64,24 @@ public struct CLIClient: Sendable {
         try await start(command, input: input, replyTimeout: replyTimeout).value()
     }
 
+    /// Has the app carry out `command` under an id that the caller chose, and returns its output.
+    ///
+    /// Cancelling the task gives up, as ``CLICall/value()`` does.
+    ///
+    /// - Parameters:
+    ///   - command: the command, which the app has registered a handler for.
+    ///   - input: what it needs.
+    ///   - requestID: as for ``start(_:input:requestID:replyTimeout:onProgress:)``.
+    ///   - replyTimeout: as for ``start(_:input:requestID:replyTimeout:onProgress:)``.
+    public func send<Command: CLICommand>(
+        _ command: Command.Type,
+        input: Command.Input,
+        requestID: UUID,
+        replyTimeout: Duration? = nil
+    ) async throws(CLIError) -> Command.Output {
+        try await start(command, input: input, requestID: requestID, replyTimeout: replyTimeout).value()
+    }
+
     /// Has the app begin with `command`, and returns once the app is there to take it.
     ///
     /// Use this for a command that takes a while: the ``CLICall`` can ask the app to stop, and
@@ -85,17 +103,44 @@ public struct CLIClient: Sendable {
         replyTimeout: Duration? = nil,
         onProgress: (@Sendable (Command.Progress) -> Void)? = nil
     ) async throws(CLIError) -> CLICall<Command.Output> {
+        try await start(command, input: input, requestID: UUID(), replyTimeout: replyTimeout, onProgress: onProgress)
+    }
+
+    /// Has the app begin with `command` under an id that the caller chose. Otherwise like
+    /// ``start(_:input:replyTimeout:onProgress:)``, which makes a new id every time.
+    ///
+    /// The handler sees the id as ``CLIContext/requestID``. Send the same one again after an
+    /// error with the outcome ``CLIError/Outcome/unknown``, and the app can recognize the work
+    /// and return to it instead of doing it twice. That is up to its handler: the library does
+    /// not remember ids, and runs the handler once for every request.
+    ///
+    /// - Parameters:
+    ///   - command: the command, which the app has registered a handler for.
+    ///   - input: what it needs.
+    ///   - requestID: the id. Never use one again for something else.
+    ///   - replyTimeout: how long the app may be silent, not how long the command may take:
+    ///     each progress report starts it again. Nil stands for 60 seconds. Allow more for a
+    ///     command that works for long without a report.
+    ///   - onProgress: as for ``start(_:input:replyTimeout:onProgress:)``.
+    public func start<Command: CLICommand>(
+        _ command: Command.Type,
+        input: Command.Input,
+        requestID: UUID,
+        replyTimeout: Duration? = nil,
+        onProgress: (@Sendable (Command.Progress) -> Void)? = nil
+    ) async throws(CLIError) -> CLICall<Command.Output> {
         guard CommandName.isValid(Command.name) else { throw .invalidCommandName(Command.name) }
         let request: CommandRequest
         let session: ClientSession<CommandCodec>
         do {
             // First: it can fail, and then there is no reason to start the app.
-            request = try CommandRequest(command, input: input)
-            session = try await connect(requiring: requirement())
-            try Task.checkCancellation()
+            request = try CommandRequest(command, input: input, id: requestID)
+            session = try await connect(requiring: requirement(for: command))
         } catch {
             throw CLIError(error, isRequestSent: false)
         }
+        let app = CLIAppInfo(session.welcome)
+        if Task.isCancelled { throw CLIError(CancellationError(), isRequestSent: false).answered(by: app) }
 
         return CLICall(session: session) { () throws(CLIError) in
             let reports = onProgress.map { ProgressReports($0) }
@@ -104,17 +149,18 @@ public struct CLIClient: Sendable {
                 reply = try await session.perform(request, replyTimeout: replyTimeout, onProgress: reports?.receive)
             } catch {
                 await reports?.finish()
-                throw CLIError(error, isRequestSent: true)
+                throw CLIError(error, isRequestSent: true).answered(by: app)
             }
             await reports?.finish()
             switch reply {
             case .failure(let id, let body):
-                throw CLIError(CommandFailure(isForRequest: id != nil, body: body), isRequestSent: true)
+                // The codec throws an app's errors. This is not one of them.
+                throw CLIError(CommandFailure(isForRequest: id != nil, body: body), isRequestSent: true).answered(by: app)
             case .result(let payload):
                 do {
                     return try MessageJSON.decode(ResultMessage<Command.Output>.self, from: payload).output
                 } catch {
-                    throw .unreadableOutput(error)
+                    throw .unreadableOutput(error).answered(by: app)
                 }
             }
         }
@@ -137,10 +183,12 @@ public struct CLIClient: Sendable {
 
     // MARK: Private
 
-    private func requirement() throws -> CommandCodec.Requirement {
+    private func requirement<Command: CLICommand>(for command: Command.Type) throws -> CommandCodec.Requirement {
         let version = environment.version()
         if case .sameBuild = configuration.acceptedApps, version == nil { throw CLIError.missingToolVersion }
-        return CommandCodec.Requirement(toolVersion: version, policy: configuration.acceptedApps)
+        return CommandCodec.Requirement(
+            toolVersion: version, policy: configuration.acceptedApps, allowsDisabled: Command.isAnsweredWhileDisabled
+        )
     }
 
     private func connect(requiring requirement: CommandCodec.Requirement?) async throws -> ClientSession<CommandCodec> {
@@ -155,13 +203,14 @@ public struct CLIClient: Sendable {
     }
 }
 
-/// What an app says about itself. See ``CLIClient/appInfo()``.
+/// What an app says about itself. See ``CLIClient/appInfo()`` and ``CLIError/app``.
 public struct CLIAppInfo: Equatable, Sendable {
     /// Where the app is.
     public let path: String
     /// Nil when the app's Info.plist lacks one of the two numbers.
     public let version: CLIVersion?
-    /// The names of the commands the app answers, sorted. It may still refuse one.
+    /// The names of the commands the app answers, sorted. It may still refuse one, and does when
+    /// its service is switched off, unless the command is ``CLICommand/isAnsweredWhileDisabled``.
     public let commands: [String]
     /// Whether the app answers commands at the moment. See ``CLIServer/isEnabled``.
     public let isEnabled: Bool

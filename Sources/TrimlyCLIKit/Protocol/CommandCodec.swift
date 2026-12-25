@@ -18,8 +18,8 @@ struct CommandRequest: Sendable {
     let payload: Data
 
     /// The tool's. Throws before anything is sent when the input cannot be.
-    init<Command: CLICommand>(_ command: Command.Type, input: Command.Input) throws {
-        id = UUID()
+    init<Command: CLICommand>(_ command: Command.Type, input: Command.Input, id: UUID = UUID()) throws {
+        self.id = id
         operation = Command.name
         payload = try MessageJSON.encode(RequestMessage(id: id, operation: operation, input: input))
         guard payload.count <= Limits.maximumPayload else {
@@ -60,6 +60,8 @@ struct CommandFailure: Error {
     /// False when the app did not say which request it is for, and so never read it.
     let isForRequest: Bool
     let body: ErrorBody
+    /// The whole ``ErrorMessage``, for the details in it.
+    var payload: Data?
 }
 
 struct CommandCodec: ExchangeCodec {
@@ -81,6 +83,9 @@ struct CommandCodec: ExchangeCodec {
     struct Requirement: Sendable {
         var toolVersion: CLIVersion?
         var policy: CLIVersionPolicy
+        /// The command is declared to be answered while the service is off. Whether it is, the
+        /// app says when it gets the request.
+        var allowsDisabled = false
     }
 
     var requirement: Requirement?
@@ -100,7 +105,8 @@ struct CommandCodec: ExchangeCodec {
             guard header.service == CommandProtocol.service else { throw CLIError.unknownService }
             // The rest of another major's handshake may look different.
             if let major = header.protocol?.major, major != CommandProtocol.version.major {
-                throw CLIError.protocolMismatch(appMajor: major)
+                let app = (try? MessageJSON.decode(AppHandshake.self, from: payload)).map { CLIAppInfo($0) }
+                throw CLIError.protocolMismatch(appMajor: major, app: app)
             }
             return .welcome(try MessageJSON.decode(AppHandshake.self, from: payload))
         case (MessageType.event, .request):
@@ -110,7 +116,9 @@ struct CommandCodec: ExchangeCodec {
             return .reply(header.id, .result(payload))
         case (MessageType.error, _):
             let body = try MessageJSON.decode(ErrorMessage.self, from: payload).error
-            return .failure(header.id, CommandFailure(isForRequest: header.id != nil, body: body))
+            return .failure(header.id, CommandFailure(
+                isForRequest: header.id != nil, body: body, payload: payload
+            ))
         default:
             return .other(type: header.type)
         }
@@ -119,18 +127,21 @@ struct CommandCodec: ExchangeCodec {
     func protocolMajor(of welcome: AppHandshake) -> Int { welcome.protocol.major }
 
     func validate(_ welcome: AppHandshake, appPath: String) throws {
-        guard welcome.app.path == appPath else { throw CLIError.differentCopy(nil) }
+        let app = CLIAppInfo(welcome)
+        guard app.path == appPath else {
+            throw CLIError(TransportError.differentAppInstance(app.path), isRequestSent: false).answered(by: app)
+        }
         guard let requirement else { return }
         if case .sameBuild = requirement.policy {
-            let version = welcome.app.fullVersion
-            guard let version, version == requirement.toolVersion else {
-                throw CLIError.versionMismatch(app: version, tool: requirement.toolVersion)
+            guard let version = app.version, version == requirement.toolVersion else {
+                throw CLIError.versionMismatch(app: app, tool: requirement.toolVersion)
             }
         }
         switch welcome.state {
         case AppHandshake.State.ready, AppHandshake.State.starting: break
-        case AppHandshake.State.disabled: throw CLIError.serviceDisabled
-        default: throw CLIError.unknownState
+        case AppHandshake.State.disabled where requirement.allowsDisabled: break
+        case AppHandshake.State.disabled: throw CLIError.serviceDisabled.answered(by: app)
+        default: throw CLIError.unknownState.answered(by: app)
         }
     }
 
@@ -199,7 +210,8 @@ struct CommandCodec: ExchangeCodec {
 
     func oversizedReply(for requestID: UUID, bytes: Int, limit: Int) -> CommandReply {
         .failure(requestID, ErrorBody(
-            .outputTooLarge, "The command's output is too large to send (\(bytes) bytes; the limit is \(limit))."
+            .outputTooLarge, "The command's output is too large to send (\(bytes) bytes; the limit is \(limit)).",
+            details: ErrorDetails(value: OutputSize(bytes: bytes, limit: limit))
         ))
     }
 }

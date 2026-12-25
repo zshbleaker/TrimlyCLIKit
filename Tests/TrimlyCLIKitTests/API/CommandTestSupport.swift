@@ -45,7 +45,7 @@ struct Rig {
         try #require(try await eventually { isServing })
     }
 
-    private var isServing: Bool {
+    var isServing: Bool {
         events.values.contains { if case .service(.serving) = $0 { true } else { false } }
     }
 

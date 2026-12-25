@@ -30,10 +30,14 @@ public struct CLIVersion: Equatable, Sendable {
         Bundle.main.infoDictionary.flatMap(CLIVersion.init(info:))
     }
 
-    /// From the Info.plist that the linker put into the executable. `Bundle.main` does
-    /// not find it when the tool was started through a symbolic link, which is how a tool
-    /// inside an app gets into the `PATH`.
-    static func ofRunningTool() -> CLIVersion? {
+    /// The version of the command-line tool that calls this, for its `--version`. It is what the
+    /// app's version is compared with under ``CLIVersionPolicy/sameBuild``.
+    ///
+    /// It is read from the Info.plist that the linker put into the executable
+    /// (`CREATE_INFOPLIST_SECTION_IN_BINARY`). `Bundle.main` does not find that one when the tool
+    /// was started through a symbolic link, which is how a tool inside an app gets into the
+    /// `PATH`. Nil when the executable has none, or it lacks one of the two numbers.
+    public static func ofRunningTool() -> CLIVersion? {
         let executable = (0..<_dyld_image_count()).lazy
             .compactMap { _dyld_get_image_header($0) }
             .first { $0.pointee.filetype == UInt32(MH_EXECUTE) }
