@@ -15,24 +15,32 @@ concurrency:
 
 # Not run here: Integration/packaging-test.py and Integration/process-test.py.
 # They need signed processes, and no certificate is given to this workflow.
+# One job for every configuration: GitHub hands out only a few macOS runners at a
+# time, and a job that waits too long for one is cancelled.
 jobs:
   test:
-    name: ${{ matrix.name }}
+    name: Tests
     runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Tests
-            command: swift test
-          - name: Thread sanitizer
-            command: swift test --sanitize=thread
-          - name: Package shape
-            command: Integration/check-package.py
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:
           persist-credentials: false
       - run: xcrun swift --version
-      - run: ${{ matrix.command }}
+      - name: Package shape
+        if: ${{ !cancelled() }}
+        run: Integration/check-package.py
+        timeout-minutes: 5
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: swift test
+        timeout-minutes: 15
+      - name: Thread sanitizer
+        if: ${{ !cancelled() }}
+        run: swift test --sanitize=thread
+        timeout-minutes: 15
+      # A test run that hangs prints nothing more; its stacks say where it waits.
+      - name: Stacks of a test run that did not end
+        if: failure()
+        run: |
+          for pid in $(pgrep -f swiftpm-testing-helper); do sample "$pid" 3 -mayDie || true; done
