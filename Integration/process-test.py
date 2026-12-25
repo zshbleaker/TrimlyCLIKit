@@ -450,7 +450,9 @@ def reopened(run_, lane):
     finally:
         lane.control('close-windows')
     time.sleep(4.5)  # past the idle limit, which no longer applies
-    expect(lane.pids() == [pid] and run_.screen.windows_of(pid) == [], 'it quit, or the window is still there')
+    expect(lane.pids() == [pid], 'it quit')
+    windows = run_.screen.windows_of(pid)
+    expect(windows == [], f'the window is still there: {windows}')
     lane.stop_processes()
 
 
