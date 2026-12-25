@@ -4,6 +4,14 @@ All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org). The default protocol has a version of
 its own, which is named where it changes.
 
+## [1.0.1] - 2026-12-25
+
+### Fixed
+
+- The package builds with Swift 6.3. That compiler refused a constant in 1.0.0
+  that had the name of the function it was set from. Nothing else changes: not the
+  public interface, not the behaviour, not the protocol. Callers have nothing to do.
+
 ## [1.0.0] - 2026-12-24
 
 The first version.
@@ -26,3 +34,6 @@ The first version.
 
 - macOS 26 or later, a Swift 6.2 toolchain or later. Tested on macOS 27.3 with
   Xcode 27.3 only.
+
+[1.0.1]: https://github.com/zshbleaker/TrimlyCLIKit/releases/tag/1.0.1
+[1.0.0]: https://github.com/zshbleaker/TrimlyCLIKit/releases/tag/1.0.0
