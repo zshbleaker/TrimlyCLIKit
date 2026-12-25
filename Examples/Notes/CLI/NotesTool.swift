@@ -41,7 +41,7 @@ enum NotesTool {
                 Terminal.print(Invocation.usage)
                 return .ok
             case .version:
-                Terminal.print(EmbeddedVersion.current ?? "unknown")
+                Terminal.print(CLIVersion.ofRunningTool()?.description ?? "unknown")
                 return .ok
             case .list(let limit, let json):
                 return try await ListCommand.run(client(for: invocation), limit: limit, json: json)
@@ -49,6 +49,8 @@ enum NotesTool {
                 return try await AddCommand.run(client(for: invocation), title: title)
             case .export(let count):
                 return try await ExportCommand.run(client(for: invocation), count: count, interrupts: interrupts)
+            case .status:
+                return try await StatusCommand.run(client(for: invocation))
             case .doctor:
                 return try await DoctorCommand.run()
             }

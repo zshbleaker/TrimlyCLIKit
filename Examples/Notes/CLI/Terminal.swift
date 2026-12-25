@@ -31,6 +31,10 @@ enum Terminal {
     /// The message for a person, the code for a script, and what to do about it.
     static func report(_ error: CLIError) {
         note("notes: \(error.message) [\(error.code)]")
+        // The library says that it is another copy, and leaves it to us to say where.
+        if case .differentAppInstance(let path)? = error.underlyingError as? TransportError {
+            note("notes: It is \(path)")
+        }
         // The app's own advice comes first. The library gives none, since it
         // depends on the product, so the tool adds its own.
         if let advice = error.recovery ?? advice(for: error.code) { note("notes: \(advice)") }

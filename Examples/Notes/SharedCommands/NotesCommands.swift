@@ -15,6 +15,18 @@ struct NoteSummary: Codable, Sendable {
     let title: String
 }
 
+/// How things stand, for a person who wonders why the tool does not do what it is asked.
+/// So it is also answered when the tool is switched off.
+struct ShowStatus: CLICommand {
+    static let name = "notes.status"
+    static let isAnsweredWhileDisabled = true
+    struct Input: Codable, Sendable {}
+    struct Output: Codable, Sendable {
+        var isToolEnabled: Bool
+        var allowsAdding: Bool
+    }
+}
+
 /// Reads only, so anybody who may run the tool may use it.
 struct ListNotes: CLICommand {
     static let name = "notes.list"

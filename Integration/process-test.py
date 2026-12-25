@@ -123,7 +123,7 @@ def accepted(run_, lane):
     exported = lane.succeed('export', '1')
     expect('/Library/Containers/' in exported, f'the app does not run in its sandbox: {exported}')
     doctor = lane.succeed('doctor')
-    expect(f'path      {lane.app}' in composed(doctor) and 'notes.add, notes.export, notes.list' in doctor, doctor)
+    expect(f'path      {lane.app}' in composed(doctor) and 'notes.add, notes.export, notes.list, notes.status' in doctor, doctor)
     expect(lane.count('launch pid=') == 1, 'the app should have been started once')
 
 
@@ -238,7 +238,8 @@ def another_copy(run_, lane):
     lane.start()
     other = run_.second_copy(lane) / TOOL
     answered = lane.count('replySent')
-    lane.fail_with(IDENTITY, 'different-app-copy', 'list', tool=other)
+    result = lane.fail_with(IDENTITY, 'different-app-copy', 'list', tool=other)
+    expect(str(lane.app) in composed(result.stderr), f'it does not say which copy runs: {result.stderr}')
     lane.fail_with(IDENTITY, 'different-app-copy', '--no-launch', 'list', tool=other)
     expect(lane.count('replySent') == answered, 'the other copy\'s tool got an answer')
     expect(lane.count('launch pid=') == 1 and len(lane.pids()) == 1, 'something was started')
@@ -537,6 +538,8 @@ def switched_off(run_, lane):
     lane.control('service', 'off')
     lane.fail_with(REMOTE, 'service-disabled', 'list')
     expect('service   off' in lane.succeed('doctor'), 'doctor does not say that it is off')
+    status = lane.succeed('status')
+    expect('command-line tool  off' in status, f'the one command that still works says: {status}')
     expect(tool.result() == 0 and '30 of 30' in tool.text('stdout'), tool.text('stderr')[-300:])
     lane.control('service', 'on')
     expect(lane.titles() == SEED, 'it stays off')

@@ -14,6 +14,11 @@ import TrimlyCLIKit
 
 @MainActor
 func registerCommands(on server: CLIServer, store: NoteStore, settings: CommandLineSettings) throws {
+    // Tells nothing about the notes: it is answered even when the tool is switched off.
+    try server.handle(ShowStatus.self) { @MainActor _, _ in
+        .init(isToolEnabled: settings.isToolEnabled, allowsAdding: settings.allowsAdding)
+    }
+
     try server.handle(ListNotes.self) { @MainActor input, _ in
         if let limit = input.limit, limit < 1 {
             throw CLICommandError(code: "invalid-limit", message: "The limit must be at least 1.")

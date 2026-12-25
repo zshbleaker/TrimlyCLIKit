@@ -12,6 +12,7 @@ struct Invocation {
         case list(limit: Int?, json: Bool)
         case add(title: String)
         case export(count: Int)
+        case status
         case doctor
         case version
         case help
@@ -28,6 +29,7 @@ struct Invocation {
         usage: notes list [--limit <n>] [--json]
                notes add <title>
                notes export <count>
+               notes status
                notes doctor
                notes --version
         option: --no-launch   do not start Notes when it is not running
@@ -67,6 +69,7 @@ struct Invocation {
         case "export" where words.count == 2:
             guard let count = Int(words[1]) else { throw Failure(message: "export needs a number") }
             command = .export(count: count)
+        case "status" where words.count == 1: command = .status
         case "doctor" where words.count == 1: command = .doctor
         case "--version" where words.count == 1: command = .version
         case "--help" where words.count == 1: command = .help
