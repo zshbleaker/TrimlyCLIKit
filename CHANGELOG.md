@@ -4,6 +4,11 @@ All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org). The default protocol has a version of
 its own, which is named where it changes.
 
+## [1.2.0] - 2026-12-27
+
+Adds LaunchFolder to resolve relative paths for sandboxed tools and a launcher
+template in Examples/Notes/notes.sh. The wire protocol remains at 1.1.
+
 ## [1.1.0] - 2026-12-25
 
 Everything is an addition: code written for 1.0 compiles and behaves as before. The

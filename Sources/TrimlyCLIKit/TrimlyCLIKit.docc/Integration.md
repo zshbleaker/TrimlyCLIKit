@@ -327,10 +327,17 @@ people to quit the app when they see one of these codes, as Notes does.
 
 ## Installing into the PATH
 
-Link to the tool inside the app. Do not copy it: a copy is not inside an app.
+A sandboxed tool can start in its container before `main`. If it takes
+relative paths, install the executable launcher from `Examples/Notes/notes.sh`
+as `Contents/Resources/bin/notes` and link to that script. Keep the tool in
+`Contents/Helpers/notes`. The script records the physical folder and PID,
+then uses `exec`. Call `LaunchFolder.resolve` with `variable: "NOTES_START_FOLDER"`,
+the process environment and PID, a missing-directory check, the current
+directory, the container home and the user’s actual home. Reject relative
+paths for `.gone` or `.unknown`. An inherited `PWD` can be stale.
 
 ```sh
-ln -s "/Applications/Notes.app/Contents/Helpers/notes" /usr/local/bin/notes
+ln -s "/Applications/Notes.app/Contents/Resources/bin/notes" /usr/local/bin/notes
 ```
 
 To uninstall:

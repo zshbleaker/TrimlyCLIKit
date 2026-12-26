@@ -8,6 +8,17 @@ the other.
 The app keeps its database, its decisions and its state. The tool sends a typed
 request and gets a typed answer that a script can use.
 
+## Relative paths
+
+A sandboxed tool can start in its container before `main`. If it takes
+relative paths, install the executable launcher from `Examples/Notes/notes.sh`
+as `Contents/Resources/bin/notes` and link to that script. Keep the tool in
+`Contents/Helpers/notes`. The script records the physical folder and PID,
+then uses `exec`. Call `LaunchFolder.resolve` with `variable: "NOTES_START_FOLDER"`,
+the process environment and PID, a missing-directory check, the current
+directory, the container home and the user’s actual home. Reject relative
+paths for `.gone` or `.unknown`. An inherited `PWD` can be stale.
+
 ## Thirty seconds
 
 In a file that both the app and the tool compile (every file here starts with
