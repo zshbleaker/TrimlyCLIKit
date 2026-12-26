@@ -25,13 +25,15 @@ Every number the library enforces is in `Transport/Limits.swift`.
 
 ```sh
 swift test
+swift test --sanitize=address
 swift test --sanitize=thread
 Integration/check-package.py
 ```
 
 The tests need no signing. They run client and server in one process over a real
-socket, with a stand-in for the peer check that nothing public can reach. CI runs
-these three.
+socket, with a stand-in for the peer check that nothing public can reach. Pushes to
+`main` run the ordinary tests and package check. Pull requests and manual CI
+runs also run both sanitizers.
 
 ## Testing with signing
 

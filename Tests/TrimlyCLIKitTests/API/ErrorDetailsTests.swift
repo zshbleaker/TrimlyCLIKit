@@ -74,8 +74,9 @@ struct ErrorDetailsTests {
     ]
 
     /// The error is worth more than what it carries.
-    @Test(arguments: unsendable) func detailsThatCannotBeSentAreLeftOut(_ thrown: CLICommandError) async throws {
-        let error = try await received(thrown)
+    /// Pass only the index so Swift Testing does not print a megabyte of details per case.
+    @Test(arguments: unsendable.indices) func detailsThatCannotBeSentAreLeftOut(_ index: Int) async throws {
+        let error = try await received(Self.unsendable[index])
         #expect(Verdict(error) == Verdict(.remote, "x", .ended))
         #expect(error.message == "m")
         #expect(error.recovery == "r")
