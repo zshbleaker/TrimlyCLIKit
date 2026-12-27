@@ -23,6 +23,9 @@ concurrency:
 jobs:
   test:
     name: Tests
+    # Needs the macOS 26 SDK host (Package.swift platforms). When GitHub
+    # never hands out a runner, .github/workflows/rerun-not-acquired.yml
+    # asks for another attempt.
     runs-on: macos-26
     timeout-minutes: 60
     steps:
