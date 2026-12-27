@@ -207,6 +207,11 @@ The DocC catalog in `Sources/TrimlyCLIKit/TrimlyCLIKit.docc`:
 Also [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md) and
 [CHANGELOG.md](CHANGELOG.md).
 
+## Used in Trimly
+
+[Trimly](https://apps.apple.com/app/id6773276396) uses this library throughout,
+and the library continues to change with that app.
+
 ## License
 
 TrimlyCLIKit is under the MIT license, see [LICENSE](LICENSE). It has no
